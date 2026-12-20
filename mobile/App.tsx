@@ -1,3 +1,4 @@
+import FaceLock from './app/FaceLock'
 import { useEffect, useState } from 'react'
 import { AppState } from 'react-native'
 import { NavigationContainer } from '@react-navigation/native'
@@ -162,16 +163,18 @@ export default function App() {
       // device resolves to the same account everywhere.
       if (session?.user) initPurchases(session.user.id)
     })
-    supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session)
       if (session?.user) initPurchases(session.user.id)
       else resetPurchasesUser()
     })
+    return () => subscription.unsubscribe()
   }, [])
 
   if (loading) return <LoadingScreen />
 
   return (
+    <FaceLock key={session?.user.id ?? "guest"} userId={session?.user.id}>
     <NavigationContainer>
       <StatusBar style="dark" />
       <Stack.Navigator screenOptions={{ headerShown: false, animation: 'fade' }}>
@@ -217,5 +220,6 @@ export default function App() {
         )}
       </Stack.Navigator>
     </NavigationContainer>
+    </FaceLock>
   )
 }

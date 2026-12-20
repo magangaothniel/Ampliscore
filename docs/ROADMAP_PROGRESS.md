@@ -16,6 +16,8 @@
 
 - 016e8d3 shipped the Functions scaffolding. The homepage leads with real-time college GPA tracking and includes a working 3.00 to 3.23 sample. Nine web tests, TypeScript, 60-page production build, rendered hero, calculator metadata and sitemap checks passed.
 
+- a9046bd verified on ampliscore.app with the new GPA-first message and interactive example markup. iOS code adds opt-in Face ID, Apple signup, server-confirmed purchases, and editable syllabus imports. Two mobile tests, nine web tests and both TypeScript checks passed. Offline PostgreSQL verified atomic save, duplicate retry, rollback and isolation. See PRODUCTION_ARCHITECTURE.md.
+
 ## Next
 
-Finish mobile import and iOS readiness.
+Stage the migrations and provider configuration in HUMAN_ACTION_ITEMS.md. Test iOS on a physical device and hosted web signup before the demo. No live migrations, new resource deployments or billing changes were performed.

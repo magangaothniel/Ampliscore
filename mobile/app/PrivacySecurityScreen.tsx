@@ -1,3 +1,4 @@
+import { FaceLockSetting } from './FaceLock'
 import type React from 'react'
 import { useEffect, useState } from 'react'
 import {
@@ -180,6 +181,7 @@ export default function PrivacySecurityScreen({ navigation }: any) {
       >
         <Text style={styles.title}>Privacy &amp; security</Text>
 
+        <FaceLockSetting />
         <Text style={styles.sectionLabel}>Change password</Text>
         <View style={styles.card}>
           <TextInput
@@ -217,7 +219,7 @@ export default function PrivacySecurityScreen({ navigation }: any) {
           <View style={styles.planRow}>
             <View>
               <Text style={styles.planName}>{isPro ? 'Pro plan' : 'Free plan'}</Text>
-              <Text style={styles.planSub}>{isPro ? '$4.99/month · billed monthly' : 'Up to 4 courses'}</Text>
+              <Text style={styles.planSub}>{isPro ? 'Pro access active' : 'Up to 4 courses'}</Text>
             </View>
             {!isPro ? (
               <TouchableOpacity style={styles.upgradeBtn} onPress={() => setUpsellVisible(true)}>

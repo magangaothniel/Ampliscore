@@ -1,3 +1,4 @@
+import SyllabusImport from './SyllabusImport'
 import { useState, useCallback, useRef, useEffect } from 'react'
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView,
@@ -173,6 +174,8 @@ export default function CoursesScreen({ navigation }: any) {
         </TouchableOpacity>
       </View>
 
+      {!loading && <SyllabusImport full={!isPro && courses.length>=FREE_LIMIT}
+        upgrade={()=>setShowUpsell(true)} refresh={()=>fetchCourses(true)} />}
       {/* Course list */}
       {loading ? (
         <View style={styles.center}>
@@ -299,7 +302,7 @@ export default function CoursesScreen({ navigation }: any) {
 
       <ProUpsellModal
         visible={showUpsell}
-        reason="course_limit"
+        reason={courses.length>=FREE_LIMIT ? 'course_limit' : 'intro'}
         onClose={() => setShowUpsell(false)}
         onPurchased={() => fetchCourses(true)}
       />

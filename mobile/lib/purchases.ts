@@ -64,7 +64,7 @@ export async function getProPackage(): Promise<PurchasesPackage | null> {
   if (!purchasesAvailable()) return null
   try {
     const offerings = await Purchases.getOfferings()
-    return offerings.current?.availablePackages[0] ?? null
+    return offerings.current?.monthly ?? null
   } catch {
     return null
   }
@@ -88,15 +88,17 @@ export async function hasAppleSubscription(): Promise<boolean> {
 
 export type PurchaseOutcome =
   | { status: 'purchased' }
+  | { status: 'pending' }
   | { status: 'cancelled' }
   | { status: 'error'; message: string }
 
 export async function purchasePro(pkg: PurchasesPackage): Promise<PurchaseOutcome> {
   try {
+    const userId = await purchaseAccount()
+    if (!userId) return {status:'error',message:'Sign in again before purchasing.'}
     const { customerInfo } = await Purchases.purchasePackage(pkg)
     if (isProFromCustomerInfo(customerInfo)) {
-      await syncProToSupabase(true)
-      return { status: 'purchased' }
+      return await confirmAccess(userId)
     }
     return { status: 'error', message: 'Purchase completed but Pro was not unlocked. Try Restore Purchases.' }
   } catch (e: any) {
@@ -110,10 +112,11 @@ export async function purchasePro(pkg: PurchasesPackage): Promise<PurchaseOutcom
  */
 export async function restorePro(): Promise<PurchaseOutcome> {
   try {
+    const userId = await purchaseAccount()
+    if (!userId) return {status:'error',message:'Sign in again before restoring purchases.'}
     const info = await Purchases.restorePurchases()
     if (isProFromCustomerInfo(info)) {
-      await syncProToSupabase(true)
-      return { status: 'purchased' }
+      return await confirmAccess(userId)
     }
     return { status: 'error', message: 'No active Ampliscore Pro subscription found on this Apple ID.' }
   } catch (e: any) {
@@ -121,17 +124,18 @@ export async function restorePro(): Promise<PurchaseOutcome> {
   }
 }
 
-/**
- * Optimistic local write so Pro unlocks immediately instead of waiting on the
- * RevenueCat webhook round trip. The webhook remains the authority — it is what
- * revokes access on expiration, which the client can't be trusted to do.
- */
-async function syncProToSupabase(isPro: boolean): Promise<void> {
-  try {
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return
-    await supabase.from('profiles').update({ is_pro: isPro }).eq('id', user.id)
-  } catch {
-    // The webhook will still flip the flag server-side within a few seconds.
+async function purchaseAccount() {
+  if (!configured || !purchasesAvailable()) return null
+  const { data:{ user } } = await supabase.auth.getUser()
+  return user && await Purchases.getAppUserID() === user.id ? user.id : null
+}
+
+// RevenueCat's webhook is the only writer of Apple access.
+async function confirmAccess(userId:string):Promise<PurchaseOutcome> {
+  for (let attempt=0;attempt<6;attempt++) {
+    if (attempt) await new Promise(resolve=>setTimeout(resolve,1000))
+    const {data}=await supabase.from('profiles').select('is_pro').eq('id',userId).maybeSingle()
+    if (data?.is_pro) return {status:'purchased'}
   }
+  return {status:'pending'}
 }

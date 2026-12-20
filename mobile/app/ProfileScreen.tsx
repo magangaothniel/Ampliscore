@@ -60,6 +60,10 @@ export default function ProfileScreen({ navigation }: any) {
     setRestoring(true)
     const result = await restorePro()
     setRestoring(false)
+    if (result.status === 'pending') {
+      Alert.alert('Subscription recognized', 'Access is still syncing. Check your profile in a few minutes. You do not need to buy again.')
+      return
+    }
     if (result.status === 'purchased') {
       await fetchProfile(true)
       Alert.alert('Pro restored', 'Your subscription is active on this device.')

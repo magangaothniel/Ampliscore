@@ -1,6 +1,6 @@
 import type React from 'react'
 import { useEffect, useState } from 'react'
-import { View, Text, StyleSheet, Modal, TouchableOpacity, Dimensions, ActivityIndicator, Alert } from 'react-native'
+import { View, Text, StyleSheet, Modal, TouchableOpacity, Dimensions, ActivityIndicator, Alert, Linking } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import type { PurchasesPackage } from 'react-native-purchases'
 import { getProPackage, purchasePro, restorePro, purchasesAvailable } from '../lib/purchases'
@@ -52,14 +52,13 @@ export default function ProUpsellModal({
   // buys, refunds, or changes storefront mid-session sees the right price.
   useEffect(() => {
     if (!visible) return
+    setPkg(null)
     let active = true
     getProPackage().then(p => { if (active) setPkg(p) })
     return () => { active = false }
   }, [visible])
 
-  // Falls back to the hardcoded price until StoreKit answers, so the paywall
-  // never renders a blank price row.
-  const priceLabel = pkg?.product.priceString ?? '$4.99'
+  const priceLabel = pkg?.product.priceString ?? 'Price unavailable'
 
   async function handleUpgrade() {
     if (!purchasesAvailable()) {
@@ -75,10 +74,14 @@ export default function ProUpsellModal({
     const result = await purchasePro(pkg)
     setBusy(false)
 
+    if (result.status === 'pending') {
+      Alert.alert('Subscription recognized', 'Access is still syncing. Check your profile in a few minutes. You do not need to buy again.')
+      return
+    }
     if (result.status === 'purchased') {
       onPurchased?.()
       onClose()
-      Alert.alert('You’re Pro', 'Unlimited courses and AI predictions are unlocked.')
+      Alert.alert('You’re Pro', 'Unlimited courses and monthly AI predictions are unlocked.')
     } else if (result.status === 'error') {
       Alert.alert('Purchase failed', result.message)
     }
@@ -90,6 +93,10 @@ export default function ProUpsellModal({
     const result = await restorePro()
     setBusy(false)
 
+    if (result.status === 'pending') {
+      Alert.alert('Subscription recognized', 'Access is still syncing. Check your profile in a few minutes. You do not need to buy again.')
+      return
+    }
     if (result.status === 'purchased') {
       onPurchased?.()
       onClose()
@@ -126,16 +133,16 @@ export default function ProUpsellModal({
 
           <View style={styles.priceRow}>
             <Text style={styles.price}>{priceLabel}</Text>
-            <Text style={styles.per}>/month</Text>
+            {pkg && <Text style={styles.per}>/month</Text>}
           </View>
           <Text style={styles.cancel}>
             Auto-renews monthly. Cancel anytime in your Apple ID settings.
           </Text>
 
           <TouchableOpacity
-            style={[styles.cta, busy && styles.ctaDisabled]}
+            style={[styles.cta, (busy || !pkg) && styles.ctaDisabled]}
             onPress={handleUpgrade}
-            disabled={busy}
+            disabled={busy || !pkg}
           >
             {busy
               ? <ActivityIndicator color="#fff" />
@@ -146,6 +153,10 @@ export default function ProUpsellModal({
             <Text style={styles.restoreText}>Restore purchases</Text>
           </TouchableOpacity>
 
+          <View style={{flexDirection:'row',justifyContent:'center',gap:20}}>
+            <Text accessibilityRole="link" onPress={()=>Linking.openURL('https://ampliscore.app/privacy')}>Privacy</Text>
+            <Text accessibilityRole="link" onPress={()=>Linking.openURL('https://www.apple.com/legal/internet-services/itunes/dev/stdeula/')}>Terms of Use</Text>
+          </View>
           <TouchableOpacity onPress={onClose} disabled={busy} style={styles.later}>
             <Text style={styles.laterText}>Not now</Text>
           </TouchableOpacity>

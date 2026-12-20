@@ -28,11 +28,13 @@ export default function LoginScreen({ navigation }: any) {
   }, [])
 
   async function handleApple() {
+    if (loading) return
     setLoading(true)
-    const res = await signInWithApple()
-    setLoading(false)
-    // A cancelled sheet is the user changing their mind, so stay quiet.
-    if (!res.ok && !res.cancelled) Alert.alert('Apple sign in failed', res.message)
+    try {
+      const res = await signInWithApple()
+      if (!res.ok && !res.cancelled) Alert.alert('Apple sign in failed', res.message)
+    } catch { Alert.alert('Apple sign in failed', 'Check your connection and retry.') }
+    finally { setLoading(false) }
   }
 
   async function signInEmail() {

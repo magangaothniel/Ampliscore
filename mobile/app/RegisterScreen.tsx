@@ -1,12 +1,27 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, KeyboardAvoidingView, Platform, ScrollView } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
+import {getAppleModule, isAppleSignInAvailable, signInWithApple} from '../lib/appleAuth'
 import { supabase } from '../lib/supabase'
 
 export default function RegisterScreen({ navigation }: any) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
+
+  const [appleReady,setAppleReady] = useState(false)
+  useEffect(()=>{ void isAppleSignInAvailable().then(setAppleReady) },[])
+  const Apple = appleReady ? getAppleModule() : null
+
+  async function registerWithApple() {
+    if (loading) return
+    setLoading(true)
+    try {
+      const result = await signInWithApple()
+      if (!result.ok && !result.cancelled) Alert.alert('Apple sign up failed', result.message)
+    } catch { Alert.alert('Apple sign up failed', 'Check your connection and retry.') }
+    finally { setLoading(false) }
+  }
 
   async function signUp() {
     if (!email || !password) return Alert.alert('Missing fields', 'Please fill in all fields.')
@@ -28,6 +43,11 @@ export default function RegisterScreen({ navigation }: any) {
           <View style={styles.card}>
             <Text style={styles.heading}>Create account</Text>
             <Text style={styles.sub}>Start tracking your grades today</Text>
+            {Apple && <Apple.AppleAuthenticationButton
+              buttonType={Apple.AppleAuthenticationButtonType.SIGN_UP}
+              buttonStyle={Apple.AppleAuthenticationButtonStyle.BLACK}
+              cornerRadius={14} style={{height:50,marginBottom:16}}
+              onPress={registerWithApple} />}
             <Text style={styles.label}>Email</Text>
             <TextInput style={styles.input} placeholder="you@university.edu" placeholderTextColor="#C4B5FD" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
             <Text style={styles.label}>Password</Text>
