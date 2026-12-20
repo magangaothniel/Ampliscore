@@ -25,17 +25,28 @@ export async function POST(req: NextRequest) {
 
   const supabase = getAdminClient();
 
-  if (event.type === "checkout.session.completed") {
+  if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
     const session = event.data.object as Stripe.Checkout.Session;
     const userId = session.metadata?.userId;
     const customerId = session.customer as string;
 
-    if (userId && customerId) {
-      await supabase.from("profiles").update({
+    if (session.payment_status === "unpaid") return NextResponse.json({ received: true });
+    if (session.mode === "payment") {
+      if (userId && session.metadata?.plan === "semester" && session.payment_status === "paid") {
+        const { error } = await supabase.rpc("apply_semester_pass", {
+          recipient: userId, checkout_id: session.id, paid_at: new Date(event.created * 1000).toISOString(),
+        });
+        if (error) return NextResponse.json({ error: "Retry grant" }, {status:500});
+      }
+      return NextResponse.json({received:true});
+    }
+    if (session.mode === "subscription" && userId && customerId) {
+      const {error} = await supabase.from("profiles").update({
         is_pro: true,
         stripe_customer_id: customerId,
         pro_source: "stripe",
       }).eq("id", userId);
+      if (error) return NextResponse.json({error:"Retry grant"}, {status:500});
     }
   }
 
@@ -44,11 +55,12 @@ export async function POST(req: NextRequest) {
     const customerId = subscription.customer as string;
     // Scoped to Stripe-sourced Pro so a user who cancelled here but now
     // subscribes through the App Store keeps their access.
-    await supabase
+    const {error} = await supabase
       .from("profiles")
       .update({ is_pro: false, pro_source: null })
       .eq("stripe_customer_id", customerId)
       .eq("pro_source", "stripe");
+    if (error) return NextResponse.json({error:"Retry cancellation"}, {status:500});
   }
 
   return NextResponse.json({ received: true });

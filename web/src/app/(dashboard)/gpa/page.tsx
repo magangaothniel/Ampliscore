@@ -32,6 +32,7 @@ export default function GPAPage() {
   const router = useRouter();
   const [courses, setCourses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [canPlan, setCanPlan] = useState(false);
   const [targetGPA, setTargetGPA] = useState(3.5);
   const [whatIfGrades, setWhatIfGrades] = useState<Record<string, number>>({});
   const [newCourse, setNewCourse] = useState({ name: "", credits: "3", grade: "85" });
@@ -56,7 +57,8 @@ export default function GPAPage() {
     // The planner was computing semester-only figures while the dashboard
     // showed cumulative, so the same student saw two different GPAs.
     const { data: profileRow } = await supabase
-      .from("profiles").select("prior_gpa, prior_credits").eq("id", user.id).single();
+      .from("profiles").select("prior_gpa, prior_credits, is_pro, is_beta").eq("id", user.id).single();
+    setCanPlan(Boolean(profileRow?.is_pro || profileRow?.is_beta));
     setPrior({ gpa: profileRow?.prior_gpa ?? null, credits: profileRow?.prior_credits ?? null });
     // Matches the dashboard: planning is about the term in progress, so a
     // finished course shouldn't sit in the what-if sliders.
@@ -109,6 +111,14 @@ export default function GPAPage() {
     <div className="min-h-screen bg-[#F5F3FF] flex items-center justify-center">
       <div className="text-purple-600 font-medium">Loading...</div>
     </div>
+  );
+
+  if (process.env.NEXT_PUBLIC_PASSES === "true" && !canPlan) return (
+    <main className="mx-auto max-w-xl space-y-5 px-5 py-12">
+      <h1 className="text-2xl font-bold">{hasPrior ? "Cumulative" : "Current"} GPA · {formatGpa(currentGPA)}</h1>
+      <p>Model future grades and scholarship targets with Pro.</p>
+      <Link className="font-semibold text-purple-700" href="/upgrade">View Pro plans →</Link>
+    </main>
   );
 
   return (

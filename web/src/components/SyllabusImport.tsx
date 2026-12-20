@@ -127,6 +127,7 @@ export default function SyllabusImport(props: Props) {
   const [saving, setSaving] = useState(false);
   const [courseId, setCourseId] = useState("");
   const [error, setError] = useState("");
+  const [quotaUsed, setQuotaUsed] = useState(false);
   const [full, setFull] = useState(false);
   const [uncertain, setUncertain] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -168,6 +169,8 @@ export default function SyllabusImport(props: Props) {
         headers: { Authorization: "Bearer " + session.access_token },
       });
       if (response.status === 401) return setError("Your session expired. Sign in again.");
+      if (response.status === 402) return setQuotaUsed(true);
+      if (response.status === 409) return setError("A scan is already underway. Try again in a few minutes.");
       if (response.status === 422) return setError("No readable text found. Try a clearer copy.");
       if (!response.ok) return setError("Couldn’t process this syllabus. Try again or choose another file.");
       const result = await response.json();
@@ -213,6 +216,7 @@ export default function SyllabusImport(props: Props) {
         <button type="button" aria-label="Close import" disabled={saving} onClick={props.onClose}><span className="px-2 text-xl">×</span></button>
       </header>
       <div className="p-5">
+        {process.env.NEXT_PUBLIC_PASSES === "true" && !draft && !quotaUsed && <p className="mb-3">Free accounts include one successful scan. Reviewing a result uses the scan even if you don’t save.</p>}
         {courseId && draft ? (
           <div className="space-y-4 text-center">
             <div className="mx-auto size-11 rounded-full bg-emerald-100 p-2 text-xl text-emerald-700">✓</div>
@@ -220,7 +224,7 @@ export default function SyllabusImport(props: Props) {
             <p>Grading categories · {draft.categories.length} &nbsp; Assignments · {count}</p>
             <Link className={primary} href={"/courses/" + courseId}>View course</Link>
             <div className="rounded-xl bg-purple-50 p-4">
-              <p className="mb-2 font-semibold text-purple-900">Invite 3 friends, unlock Pro</p>
+              <p className="mb-2 font-semibold text-purple-900">Invite 3 friends, unlock Pro{process.env.NEXT_PUBLIC_PASSES === "true" && " for one month"}</p>
               {referral ? <button className="font-semibold text-purple-700" onClick={async () => {
                 try {
                   await navigator.clipboard.writeText(referral);
@@ -231,6 +235,9 @@ export default function SyllabusImport(props: Props) {
           </div>
         ) : uncertain ? (
           <p role="alert">We couldn’t confirm the save or remove the incomplete course. Check My courses before importing again.</p>
+        ) : quotaUsed ? (
+          <div className="space-y-3"><p>You’ve used your free syllabus scan. You can still add courses manually.</p>
+            <Link href="/upgrade" className={primary}>Upgrade to Pro</Link></div>
         ) : full || props.slotsLeft <= 0 ? (
           <div className="space-y-3 rounded-xl bg-purple-50 p-5">
             <h3 className={heading}>All {props.freeLimit} free course slots are in use</h3>

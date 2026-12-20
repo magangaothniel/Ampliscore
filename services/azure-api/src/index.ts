@@ -1,3 +1,4 @@
+import { syllabusSlot } from "./quota";
 import "./telemetry";
 import express, { type Request, type Response } from "express";
 import cors from "cors";
@@ -81,6 +82,8 @@ app.post(
   upload.single("file"),
   async (req: Request, res: Response) => {
     const startedAt = Date.now();
+    const slot = process.env.SYLLABUS_QUOTA === "true" ? syllabusSlot(req.headers.authorization ?? "") : null;
+    let reserved = false;
     try {
       const userId = await resolveUserId(req);
       if (!userId) {
@@ -93,6 +96,18 @@ app.post(
         return;
       }
 
+      if (!req.file.size || !["application/pdf","image/jpeg","image/png","image/webp"].includes(req.file.mimetype)) {
+        res.status(415).json({ error: "Choose a PDF, JPEG, PNG or WebP." });
+        return;
+      }
+      if (slot) {
+        const status = await slot("reserve");
+        if (status === "upgrade" || status === "busy") {
+          res.status(status === "upgrade" ? 402 : 409).json({ error: status });
+          return;
+        }
+        reserved = status === "ok";
+      }
       const safeName = req.file.originalname.replace(/[^a-zA-Z0-9._-]/g, "_");
       const blobPath = `${userId}/${Date.now()}-${crypto.randomBytes(4).toString("hex")}-${safeName}`;
 
@@ -161,6 +176,10 @@ app.post(
 
       const syllabus = SyllabusZodSchema.parse(JSON.parse(rawJson));
 
+      if (slot && reserved) {
+        if (!["ok","pro"].includes(await slot("commit"))) throw new Error("Reservation expired");
+        reserved = false;
+      }
       res.json({
         ok: true,
         blobPath,
@@ -172,10 +191,10 @@ app.post(
         },
         syllabus,
       });
-    } catch (err) {
-      console.error("[syllabus/parse] error:", err);
-      const message = err instanceof Error ? err.message : "Failed to parse syllabus";
-      res.status(500).json({ error: message });
+    } catch {
+      res.status(500).json({ error: "Failed to parse syllabus" });
+    } finally {
+      if (reserved && slot) await slot("release").catch(() => undefined);
     }
   }
 );

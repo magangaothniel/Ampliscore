@@ -290,7 +290,7 @@ export default function ProfilePage() {
       <div className="bg-white rounded-xl border border-ink-200 shadow-card p-6">
         <h2 className="font-display text-lg font-bold text-ink-900 mb-1">Refer a friend</h2>
         <p className="text-sm text-ink-600 mb-5">
-          Three friends sign up, you get Pro free. They get a free account either way.
+          Three friends sign up, you get Pro free{process.env.NEXT_PUBLIC_PASSES === "true" && " for one month, once per account"}. They get a free account either way.
         </p>
 
         <div className="mb-5">
@@ -333,7 +333,7 @@ export default function ProfilePage() {
                   {referred} of 3 friends signed up
                 </span>
                 <span className="text-sm font-medium text-ink-900">
-                  {left === 0 ? "Pro unlocked" : `${left} to go`}
+                  {left === 0 ? "Reward earned" : `${left} to go`}
                 </span>
               </div>
               <div className="flex gap-1.5">

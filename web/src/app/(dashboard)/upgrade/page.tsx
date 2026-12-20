@@ -49,11 +49,11 @@ export default function UpgradePage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const handleUpgrade = async () => {
+  const handleUpgrade = async (plan: "monthly" | "semester" | "annual") => {
     setLoading(true);
     setError("");
     try {
-      const res = await fetch("/api/stripe/checkout", { method: "POST" });
+      const res = await fetch("/api/stripe/checkout", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({plan}) });
       const data = await res.json();
       if (data.url) window.location.href = data.url;
       else setError(data.error || "Something went wrong");
@@ -110,11 +110,15 @@ export default function UpgradePage() {
               ))}
             </div>
             {error && <div className="bg-red-100 text-bad text-xs px-3 py-2 rounded-xl mb-3">{error}</div>}
-            <button onClick={handleUpgrade} disabled={loading}
+            <button onClick={() => handleUpgrade("monthly")} disabled={loading}
               className="w-full bg-white text-brand-700 py-3 rounded-xl text-sm font-medium hover:bg-brand-50 transition-colors disabled:opacity-50">
               {loading ? "Redirecting to checkout..." : "Upgrade to Pro — $4.99/mo"}
             </button>
-            <p className="text-xs text-purple-300 text-center mt-3">Cancel anytime. No hidden fees.</p>
+            {process.env.NEXT_PUBLIC_PASSES === "true" && <div className="mt-3 space-y-3 text-sm text-white">
+              <button className="w-full rounded-xl border p-3" disabled={loading} onClick={() => handleUpgrade("semester")}>Semester Pass · $12.99 once for 4 months</button>
+              <button className="w-full rounded-xl border p-3" disabled={loading} onClick={() => handleUpgrade("annual")}>Annual Pass · $24.99/year</button>
+            </div>}
+            <p className="text-xs text-white text-center mt-3">Monthly and annual plans renew until canceled.</p>
           </div>
         </div>
 
@@ -156,7 +160,7 @@ export default function UpgradePage() {
         <div className="bg-brand-600 rounded-2xl p-8 text-center">
           <h2 className="text-2xl font-medium text-white mb-2">Ready to take control of your GPA?</h2>
           <p className="text-purple-200 text-sm mb-6">Join thousands of students who never get surprised by their grades.</p>
-          <button onClick={handleUpgrade} disabled={loading}
+          <button onClick={() => handleUpgrade("monthly")} disabled={loading}
             className="bg-white text-brand-700 px-8 py-3 rounded-xl font-medium hover:bg-brand-50 transition-colors disabled:opacity-50 text-sm">
             {loading ? "Redirecting..." : "Get Ampliscore Pro — $4.99/mo"}
           </button>
