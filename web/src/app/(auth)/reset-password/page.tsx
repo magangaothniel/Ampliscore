@@ -35,7 +35,7 @@ export default function ResetPasswordPage() {
     setError("");
     const supabase = createClient();
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: "https://ampliscore.app/update-password",
+      redirectTo: window.location.origin + "/update-password",
     });
     if (error) setError(error.message);
     else setSent(true);
@@ -51,14 +51,14 @@ export default function ResetPasswordPage() {
             <span className="text-lg font-medium text-ink-900">ampli<span className="text-brand-600">score</span></span>
           </Link>
           <h1 className="font-display text-2xl font-bold tracking-tight text-ink-900">Reset your password</h1>
-          <p className="text-sm text-ink-600 mt-1">We'll send you a link to reset it</p>
+          <p className="text-sm text-ink-600 mt-1">We’ll send you a link to reset it.</p>
         </div>
         <div className="bg-white rounded-xl border border-ink-200 shadow-card p-8">
           {sent ? (
             <div className="text-center">
               <div className="text-4xl mb-4">📧</div>
               <h2 className="text-lg font-medium text-ink-900 mb-2">Check your email</h2>
-              <p className="text-sm text-ink-600 mb-6">We sent a password reset link to <strong>{email}</strong></p>
+              <p className="text-sm text-ink-600 mb-6">We sent a password reset link to <strong>{email}</strong>. Open it in this browser.</p>
               <Link href="/login" className="text-brand-600 text-sm font-medium hover:underline">← Back to login</Link>
             </div>
           ) : (
