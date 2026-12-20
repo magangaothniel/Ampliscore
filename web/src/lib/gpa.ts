@@ -45,6 +45,27 @@ export function semesterGpa(courses: GradedCourse[]): SemesterGpa {
   return { gpa: qualityPoints / credits, credits, qualityPoints }
 }
 
+/** Only an explicit slider choice overrides the recorded grading status. */
+export function projectedCourse(course: GradedCourse, override?: number): GradedCourse {
+  return override === undefined ? course : { ...course, current_grade: override, hasGrades: true }
+}
+
+/** Keep values above 4 so the planner can flag unreachable targets. */
+export function requiredPlannedGpa(
+  target: number,
+  semester: SemesterGpa,
+  plannedCredits: number,
+  prior: { gpa: number | null; credits: number | null }
+): number | null {
+  if (plannedCredits <= 0) return null
+  const priorCredits = prior.gpa !== null && prior.credits !== null && prior.credits > 0 ? prior.credits : 0
+  const points = semester.qualityPoints + (prior.gpa ?? 0) * priorCredits
+  const totalCredits = semester.credits + priorCredits + plannedCredits
+  const needed = (target * totalCredits - points) / plannedCredits
+  // Round the minimum up to a hundredth after removing floating point noise.
+  return Math.max(0, Math.ceil(Number((needed * 100).toFixed(8))) / 100)
+}
+
 /**
  * Cumulative GPA, blending what the student earned before this semester with
  * what they are earning now:
