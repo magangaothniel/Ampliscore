@@ -27,7 +27,7 @@ begin
       coalesce((select jsonb_agg(a.due_date order by a.due_date)
         from public.assignments a where a.category_id=g.id and a.course_id=c.id
           and a.user_id=owner_id and a.due_date is not null
-          and (a.name || ' ' || g.name) ~* '\m(exams?|midterms?|finals?)\M'),'[]'::jsonb)))
+          and (a.is_exam is true or (a.name || ' ' || g.name) ~* '\m(exams?|midterms?|finals?)\M')),'[]'::jsonb)))
      from public.grade_categories g where g.course_id=c.id))
   into payload from public.courses c where c.id=course and c.user_id=owner_id;
   insert into public.course_setups(source,snapshot) values(course,payload)
@@ -67,8 +67,8 @@ begin
   for category in select value from jsonb_array_elements(setup->'categories') loop
     insert into public.grade_categories(course_id,name,weight)
       values(cid,category->>'name',(category->>'weight')::numeric) returning id into gid;
-    insert into public.assignments(user_id,course_id,category_id,name,due_date,completed,grade)
-      select uid,cid,gid,'Exam ' || ord,value::timestamptz,false,null
+    insert into public.assignments(user_id,course_id,category_id,name,due_date,completed,grade,is_exam)
+      select uid,cid,gid,'Exam ' || ord,value::timestamptz,false,null,true
       from jsonb_array_elements_text(category->'exams') with ordinality as dates(value,ord);
   end loop;
   insert into public.setup_copies values(uid,link_id,cid);
