@@ -10,6 +10,8 @@
 
 - 2e582cd shipped setup sharing behind a flag. Added optional passes, GPA scenario gate, one successful free scan and one referral month. Both TS checks and eight web tests passed. Offline SQL exercised reservations, retry, expiry, duplicate receipts and Apple access. Cron and vendor billing remain untested.
 
+- da8d0a0 shipped pass support. Sprint 2 uses the production Azure model for predictions, with a labeled weighted estimate until activation. Added optional Azure moderation, professor suggestions, Redis caching and throttling. Web and sidecar TypeScript, eight web tests, compiled sidecar mocks and script syntax passed.
+
 ## Next
 
-Migrate prediction and integrate optional Azure moderation, search and cache.
+Add Service Bus and Functions scaffolding for scheduled digest fan-out and approved K-State data.

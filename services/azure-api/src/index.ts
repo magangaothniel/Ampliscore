@@ -1,3 +1,4 @@
+import { mountFeatures } from "./features";
 import { syllabusSlot } from "./quota";
 import "./telemetry";
 import express, { type Request, type Response } from "express";
@@ -28,10 +29,10 @@ const docIntel = DocumentIntelligence(process.env.AZURE_DOC_INTEL_ENDPOINT!, {
 });
 
 const openai = new OpenAI({
-  baseURL: process.env.AZURE_OPENAI_ENDPOINT!,
+  baseURL: "https://aoai-ampliscore-prod.openai.azure.com/openai/v1/",
   apiKey: process.env.AZURE_OPENAI_KEY!,
 });
-const OPENAI_DEPLOYMENT = process.env.AZURE_OPENAI_DEPLOYMENT || "gpt-5-4-mini";
+const OPENAI_DEPLOYMENT = "gpt-5-4-mini";
 
 const supabase = createClient(
   process.env.SUPABASE_URL!,
@@ -67,6 +68,8 @@ async function resolveUserId(req: Request): Promise<string | null> {
   }
   return null;
 }
+
+mountFeatures(app, openai, resolveUserId);
 
 app.get("/health", (_req: Request, res: Response) => {
   res.json({

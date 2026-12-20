@@ -50,6 +50,7 @@ export default function ProfessorsPage() {
   const [showModal, setShowModal] = useState(false);
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState("");
+  const [suggestions, setSuggestions] = useState<string[]>([]);
   const [search, setSearch] = useState("");
   const [reportTarget, setReportTarget] = useState<any>(null);
   const [reportReason, setReportReason] = useState("");
@@ -92,6 +93,23 @@ export default function ProfessorsPage() {
   });
 
   useEffect(() => { fetchData(); }, []);
+
+  useEffect(() => {
+    if (process.env.NEXT_PUBLIC_AZURE_SEARCH !== "true" || search.trim().length < 2) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const {data:{session}} = await createClient().auth.getSession();
+        if (!session) return;
+        const response = await fetch("/api/ratings/search", {
+          method:"POST", headers:{Authorization:"Bearer " + session.access_token,"Content-Type":"application/json"},
+          body:JSON.stringify({query:search}), signal:controller.signal,
+        });
+        if (response.ok) setSuggestions(await response.json());
+      } catch { /* Local filtering remains available. */ }
+    },300);
+    return () => { clearTimeout(timer); controller.abort(); };
+  },[search]);
 
   const fetchData = async () => {
     const supabase = createClient();
@@ -189,9 +207,11 @@ export default function ProfessorsPage() {
             type="text"
             placeholder="Search professors..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            list="directory-names"
+            onChange={(e) => {setSuggestions([]); setSearch(e.target.value);}}
             className="px-4 py-2 rounded-xl border border-purple-200 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white w-56"
           />
+        <datalist id="directory-names">{suggestions.map(name => <option key={name} value={name} />)}</datalist>
         <button onClick={() => setShowModal(true)} className="bg-purple-600 text-white px-4 py-2 rounded-xl text-sm font-medium hover:bg-purple-700 transition-colors">+ Rate a professor</button>
         </div>
 

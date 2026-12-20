@@ -1,3 +1,4 @@
+import { azureFeature } from "@/lib/azureServer";
 import { createClient } from "@supabase/supabase-js";
 import { Resend } from "resend";
 import { NextRequest, NextResponse } from "next/server";
@@ -122,6 +123,21 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       error: "That review contains language we do not publish. Criticise the teaching, not the person, and try again.",
     }, { status: 422 });
+  }
+
+  if (process.env.AZURE_SAFETY_ENABLED === "true") {
+    const text = [professor_name,university,course_code,review,success_tips].join(" ");
+    const result = await azureFeature("moderate",authHeader,{text});
+    if (!Number.isFinite(result?.severity)) {
+      return NextResponse.json({error:"Review checks are temporarily unavailable. Please retry."},{status:503});
+    }
+    if (result.severity >= 4 || /\S+@\S+\.\S+|(?:\d[ .()+-]*){10}/.test(text)) {
+      return NextResponse.json({error:"Remove harmful language or personal contact details and retry."},{status:422});
+    }
+    if (result.severity >= 2) {
+      verdict.flag = true;
+      verdict.reason = "Azure moderation review";
+    }
   }
 
   const { data: inserted, error } = await admin

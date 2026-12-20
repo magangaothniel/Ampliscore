@@ -50,8 +50,8 @@ export default function PrivacyPage() {
                 <li><strong>Stripe:</strong> payment processing</li>
                 <li><strong>Resend:</strong> email delivery</li>
                 <li><strong>Vercel:</strong> hosting and infrastructure</li>
-                <li><strong>Microsoft Azure</strong> stores uploaded syllabi in private Blob Storage. Document Intelligence and Azure OpenAI extract course information, grading policies and due dates. The file is stored when you upload it, even if you leave the review without saving a course.</li>
-                <li><strong>Anthropic:</strong> AI grade predictions (Pro feature only)</li>
+                <li><strong>Microsoft Azure</strong> stores uploaded syllabi in private Blob Storage. Document Intelligence and Azure OpenAI extract course information, grading policies and due dates. Azure may also process grade projections, review moderation and professor searches. The file is stored when you upload it, even if you leave the review without saving a course.</li>
+                <li><strong>Anthropic:</strong> schedule screenshot and PDF import</li>
               </ul>
               <p className="mt-2">We never share your academic data with your university or any educational institution.</p>
             </section>
