@@ -26,40 +26,63 @@ function computeLiveGrade(course: any, allCats: any[], allAssigns: any[]) {
 
 export async function POST(req: NextRequest) {
   try {
-    const { secret, userId } = await req.json();
-    if (secret !== process.env.DIGEST_SECRET) {
+    const { secret, userId, action, cursor, day } = await req.json();
+    if (!process.env.DIGEST_SECRET || secret !== process.env.DIGEST_SECRET) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const supabase = getAdminClient();
 
-    // Fetch auth users (has emails)
-    const { data: { users }, error: usersError } = await supabase.auth.admin.listUsers();
-    if (usersError) return NextResponse.json({ error: usersError.message }, { status: 500 });
-
-    // Fetch profiles
-    const { data: profiles } = await supabase.from("profiles").select("*");
-
-    // Merge email into profiles
-    const mergedProfiles = (profiles || [])
-      .map((p: any) => {
-        const authUser = users?.find((u) => u.id === p.id);
-        return { ...p, email: authUser?.email || null };
-      })
-      .filter((p: any) => !userId || p.id === userId);
-
-    if (mergedProfiles.length === 0) {
-      return NextResponse.json({ error: "No users found" }, { status: 404 });
+    const queued = action === "deliver";
+    if (action && process.env.AZURE_DIGEST_ENABLED !== "true") {
+      return NextResponse.json({error:"Queue disabled"},{status:503});
+    }
+    if (action === "page") {
+      let query = supabase.from("profiles").select("id").or("digest_enabled.is.null,digest_enabled.eq.true")
+        .order("id").limit(100);
+      if (cursor) query = query.gt("id",cursor);
+      const {data,error} = await query;
+      if (error) return NextResponse.json({error:"Paging failed"},{status:503});
+      const ids = data.map(row=>row.id);
+      return NextResponse.json({ids,next:ids.length===100 ? ids.at(-1) : null});
+    }
+    if ((action && !queued) || (queued && (!userId || !/^\d{4}-\d{2}-\d{2}$/.test(day)))) {
+      return NextResponse.json({error:"Invalid job"},{status:400});
     }
 
+    let profilesQuery = supabase.from("profiles").select("*");
+    if (userId) profilesQuery = profilesQuery.eq("id",userId);
+    const {data:profiles,error:profileError} = await profilesQuery;
+    if (profileError) throw profileError;
+    if (!profiles.length) return NextResponse.json({success:true,results:[]});
+    const emails = new Map<string,string>();
+    if (userId) {
+      const {data,error} = await supabase.auth.admin.getUserById(userId);
+      if (error) throw error;
+      if (data.user.email) emails.set(userId,data.user.email);
+    } else {
+      for (let page=1;;page++) {
+        const {data,error} = await supabase.auth.admin.listUsers({page,perPage:200});
+        if (error) throw error;
+        for (const u of data.users) if (u.email) emails.set(u.id,u.email);
+        if (data.users.length < 200) break;
+      }
+    }
+    const mergedProfiles = profiles.map(p=>({...p,email:emails.get(p.id)}));
     const results = [];
-
-    // Read everything once instead of per user. The old loop ran an unfiltered
-    // select on grade_categories for every single profile, so 500 users meant
-    // 500 full table scans of identical data, plus two more queries each.
-    const { data: allCourses } = await supabase.from("courses").select("*");
-    const { data: allAssigns } = await supabase.from("assignments").select("*");
-    const { data: allCats } = await supabase.from("grade_categories").select("*");
+    let coursesQuery = supabase.from("courses").select("id,name,user_id,credits");
+    let assignmentsQuery = supabase.from("assignments").select("user_id,course_id,category_id,grade,max_grade,completed");
+    if (userId) {
+      coursesQuery = coursesQuery.eq("user_id",userId);
+      assignmentsQuery = assignmentsQuery.eq("user_id",userId);
+    }
+    const {data:allCourses,error:coursesError} = await coursesQuery;
+    if (coursesError) throw coursesError;
+    let catsQuery = supabase.from("grade_categories").select("id,course_id,weight");
+    if (userId) catsQuery = catsQuery.in("course_id",allCourses.map(c=>c.id));
+    const {data:allCats,error:catsError} = await catsQuery;
+    const {data:allAssigns,error:assignError} = await assignmentsQuery;
+    if (catsError || assignError) throw new Error("Incomplete digest data");
 
     const coursesByUser = new Map<string, any[]>();
     for (const c of allCourses || []) {
@@ -111,7 +134,7 @@ export async function POST(req: NextRequest) {
           to: email,
           subject: `Your weekly grade summary — GPA: ${gpa.toFixed(2)}`,
           html,
-        });
+        }, queued ? {idempotencyKey: `weekly-${day}-${profile.id}`} : undefined);
 
         if (error) {
           results.push({ id: profile.id, status: "failed", error });
@@ -123,8 +146,12 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    if (queued) {
+      const failed = results.some(r=>r.status==="failed" || r.status==="error");
+      return NextResponse.json({success:!failed},{status:failed ? 503 : 200});
+    }
     return NextResponse.json({ success: true, results });
-  } catch (err) {
-    return NextResponse.json({ error: String(err) }, { status: 500 });
+  } catch {
+    return NextResponse.json({ error: "Digest unavailable" }, { status: 500 });
   }
 }

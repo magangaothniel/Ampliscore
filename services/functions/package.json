@@ -1,0 +1,13 @@
+{
+  "name":"ampliscore-functions",
+  "private":true,
+  "type":"module",
+  "main":"src/index.js",
+  "engines":{"node":">=22"},
+  "scripts":{"test":"node --test"},
+  "dependencies":{
+    "@azure/functions":"4.7.2",
+    "@azure/service-bus":"7.9.5",
+    "@azure/storage-blob":"12.27.0"
+  }
+}

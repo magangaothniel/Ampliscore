@@ -12,6 +12,8 @@
 
 - da8d0a0 shipped pass support. Sprint 2 uses the production Azure model for predictions, with a labeled weighted estimate until activation. Added optional Azure moderation, professor suggestions, Redis caching and throttling. Web and sidecar TypeScript, eight web tests, compiled sidecar mocks and script syntax passed.
 
+- 611207c shipped Sprint 2. Added opt-in digest fan-out, per-user delivery and K-State import scaffolding. DST, message identity, aggregate validation, catalog permissions, web TypeScript and eight web tests passed. Azure host registration remains untested.
+
 ## Next
 
-Add Service Bus and Functions scaffolding for scheduled digest fan-out and approved K-State data.
+Clarify the homepage GPA value, then complete iOS readiness.

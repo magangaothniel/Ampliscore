@@ -1,0 +1,6 @@
+local.settings.json
+.env*
+test/
+*.backup
+* 2.*
+.git*
