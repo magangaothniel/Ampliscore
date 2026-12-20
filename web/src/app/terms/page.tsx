@@ -1,3 +1,4 @@
+import { passesEnabled } from "@/lib/planAccess";
 import Link from "next/link";
 
 export const metadata = {
@@ -57,10 +58,10 @@ export default function TermsPage() {
               <h2 className="text-lg font-semibold text-ink-900 mb-2">8. Subscription and Payments</h2>
 
               <h3 className="font-medium text-ink-900 mt-4 mb-1">What you get, and what it costs</h3>
-              <p>Ampliscore has a free plan and a paid plan called Pro. The free plan supports up to 4 courses and does not expire. Pro costs $4.99 per month and adds unlimited courses, AI grade prediction, the GPA planner, at-risk alerts, and the weekly email summary. There is no free trial of Pro; the free plan is how you try Ampliscore.</p>
+              <p>Ampliscore has a free plan and a paid plan called Pro. The free plan includes grade and GPA tracking for up to 4 courses and does not expire. Pro costs $4.99 per month and adds unlimited courses and final grade estimates. {passesEnabled ? "Pro also includes the GPA planner and additional syllabus scans. You can also buy four months of Pro for $12.99 once or subscribe annually for $24.99." : "The GPA planner is currently included in Free."} There is no free trial of Pro; the free plan is how you try Ampliscore.</p>
 
               <h3 className="font-medium text-ink-900 mt-4 mb-1">Automatic renewal</h3>
-              <p>Pro renews automatically every month at $4.99 and will keep renewing until you cancel it. Your card is charged on the same day each month, starting on the day you subscribe. We do not send a reminder before each renewal. You can see your next renewal date any time in Settings.</p>
+              <p>Monthly Pro renews automatically at $4.99 each month until canceled. {passesEnabled && "Annual Pro renews at $24.99 each year until canceled. The four-month Semester Pass does not renew."} We do not send a reminder before each renewal. You can see your next renewal date any time in Settings.</p>
 
               <h3 className="font-medium text-ink-900 mt-4 mb-1">Cancelling</h3>
               <p>You can cancel at any time from Settings, which opens the Stripe billing portal. Cancelling stops future charges. It does not end your access immediately: you keep Pro until the end of the period you have already paid for, and then the account returns to the free plan. Cancelling takes a few clicks and never requires emailing us or talking to anyone.</p>

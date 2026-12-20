@@ -1,7 +1,7 @@
 "use client";
 import { courseGrade } from "@/lib/gpa";
 import { TERMS, currentTerm, defaultYearFor, yearsForTerm, formatTerm, type Term } from "@/lib/terms";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PLANS } from "@/lib/constants";
@@ -41,6 +41,8 @@ export default function CoursesPage() {
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const pendingId = useRef<string | null>(null);
   const [importing, setImporting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [userId, setUserId] = useState<string>("");
@@ -74,6 +76,12 @@ export default function CoursesPage() {
       const g = courseGrade(cats, cas);
       return { ...course, live_grade: g };
     });
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("add") === "manual") {
+      url.searchParams.delete("add");
+      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+      if (profileData?.is_pro || enriched.length < FREE_LIMIT) setShowModal(true);
+    }
     setCourses(enriched);
     setLoading(false);
   };
@@ -83,29 +91,44 @@ export default function CoursesPage() {
   const nearLimit = !isPro && courses.length === FREE_LIMIT - 1;
   const slotsLeft = isPro ? 99 : Math.max(0, FREE_LIMIT - courses.length);
 
+  function closeForm() {
+    if (saving) return;
+    setShowModal(false);
+    setSaveError("");
+    pendingId.current = null;
+  }
+
   const handleAddCourse = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (atLimit) return;
+    if (atLimit || saving) return;
+    if (!form.name.trim()) return setSaveError("Enter a course name.");
     setSaving(true);
-    const supabase = createClient();
-    const { error } = await supabase.from("courses").insert({
-      user_id: userId,
-      name: form.name,
-      code: form.code,
-      professor: form.professor,
-      credits: parseInt(form.credits),
-      semester: form.semester,
-      year: parseInt(form.year),
-      color: form.color,
-      current_grade: 0,
-    });
-    invalidate("courses");
-    if (!error) {
+    setSaveError("");
+    try {
+      const supabase = createClient();
+      // If the first response was lost, a retry must not create a second course.
+      pendingId.current ??= crypto.randomUUID();
+      const id = pendingId.current;
+      const { error } = await supabase.from("courses").insert({
+        id, user_id: userId, name: form.name.trim(), code: form.code.trim(),
+        professor: form.professor.trim(), credits: Number(form.credits),
+        semester: form.semester, year: Number(form.year), color: form.color, current_grade: 0,
+      });
+      if (error) {
+        if (error.code !== "23505") throw error;
+        const { data } = await supabase.from("courses").select("id").eq("id", id).eq("user_id", userId).maybeSingle();
+        if (!data) throw error;
+      }
+      pendingId.current = null;
+      invalidate("courses");
       setShowModal(false);
       setForm({ name: "", code: "", professor: "", credits: "3", semester: currentTerm(), year: String(defaultYearFor(currentTerm())), color: "#7C3AED" });
-      fetchCourses();
+      router.push("/courses/" + id);
+    } catch {
+      setSaveError("Couldn’t confirm the save. Your entries are still here. Check your connection and try again.");
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
   };
 
   const handleDelete = async (id: string) => {
@@ -315,85 +338,88 @@ export default function CoursesPage() {
           <div className="bg-white rounded-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-5">
               <h2 className="text-lg font-medium text-ink-900">Add a course</h2>
-              <button onClick={() => setShowModal(false)} aria-label="Close dialog" title="Close dialog" className="text-ink-400 hover:text-purple-900 text-xl">×</button>
+              <button disabled={saving} onClick={closeForm} aria-label="Close dialog" title="Close dialog" className="text-ink-400 hover:text-purple-900 text-xl">×</button>
             </div>
-            <ImportButton onClick={() => { setShowModal(false); setImporting(true); }} />
-            <ScheduleImport
-              userId={userId}
-              semester={form.semester}
-              year={form.year}
-              slotsLeft={slotsLeft}
-              onImported={() => { setShowModal(false); fetchCourses(); }}
-            />
-            <form onSubmit={handleAddCourse} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-ink-900 mb-1.5">Course name *</label>
-                <input type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Calculus II" required
-                  className="w-full px-4 py-2.5 rounded-xl border border-purple-200 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 bg-purple-50/30" />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
+            <fieldset disabled={saving} className="min-w-0">
+              <ImportButton onClick={() => { closeForm(); setImporting(true); }} />
+              <ScheduleImport
+                userId={userId}
+                semester={form.semester}
+                year={form.year}
+                slotsLeft={slotsLeft}
+                onImported={() => { closeForm(); fetchCourses(); }}
+              />
+              <form onSubmit={handleAddCourse} className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-ink-900 mb-1.5">Course code</label>
-                  <input type="text" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="e.g. MATH 201"
+                  <label className="block text-sm font-medium text-ink-900 mb-1.5">Course name *</label>
+                  <input type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} aria-label="Course name" autoFocus placeholder="e.g. Calculus II" required
                     className="w-full px-4 py-2.5 rounded-xl border border-purple-200 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 bg-purple-50/30" />
                 </div>
-                <div>
-                  <label className="block text-sm font-medium text-ink-900 mb-1.5">Credits</label>
-                  <select value={form.credits} onChange={(e) => setForm({ ...form, credits: e.target.value })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-purple-200 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 bg-purple-50/30">
-                    {[1,2,3,4,5,6].map(n => <option key={n} value={n}>{n}</option>)}
-                  </select>
-                </div>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-ink-900 mb-1.5">Professor</label>
-                <input type="text" value={form.professor} onChange={(e) => setForm({ ...form, professor: e.target.value })} placeholder="e.g. Dr. Smith"
-                  className="w-full px-4 py-2.5 rounded-xl border border-purple-200 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 bg-purple-50/30" />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-sm font-medium text-ink-900 mb-1.5">Semester</label>
-                  <select
-                    value={form.semester}
-                    onChange={(e) => {
-                      const term = e.target.value as Term;
-                      const valid = yearsForTerm(term);
-                      // Switching term can leave a year that no longer applies,
-                      // so snap to the nearest valid one.
-                      const year = valid.includes(Number(form.year))
-                        ? form.year
-                        : String(defaultYearFor(term));
-                      setForm({ ...form, semester: term, year });
-                    }}
-                    className="w-full px-4 py-2.5 rounded-xl border border-purple-200 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 bg-purple-50/30">
-                    {TERMS.map(s => <option key={s} value={s}>{s}</option>)}
-                  </select>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-sm font-medium text-ink-900 mb-1.5">Course code</label>
+                    <input type="text" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="e.g. MATH 201"
+                      className="w-full px-4 py-2.5 rounded-xl border border-purple-200 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 bg-purple-50/30" />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-ink-900 mb-1.5">Credits</label>
+                    <select value={form.credits} onChange={(e) => setForm({ ...form, credits: e.target.value })}
+                      className="w-full px-4 py-2.5 rounded-xl border border-purple-200 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 bg-purple-50/30">
+                      {[1,2,3,4,5,6].map(n => <option key={n} value={n}>{n}</option>)}
+                    </select>
+                  </div>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-ink-900 mb-1.5">Year</label>
-                  <select value={form.year} onChange={(e) => setForm({ ...form, year: e.target.value })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-purple-200 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 bg-purple-50/30">
-                    {yearsForTerm(form.semester as Term).map(y => <option key={y} value={String(y)}>{y}</option>)}
-                  </select>
+                  <label className="block text-sm font-medium text-ink-900 mb-1.5">Professor</label>
+                  <input type="text" value={form.professor} onChange={(e) => setForm({ ...form, professor: e.target.value })} placeholder="e.g. Dr. Smith"
+                    className="w-full px-4 py-2.5 rounded-xl border border-purple-200 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 bg-purple-50/30" />
                 </div>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-ink-900 mb-2">Color</label>
-                <div className="flex gap-2">
-                  {COLORS.map(c => (
-                    <button key={c} type="button" onClick={() => setForm({ ...form, color: c })}
-                      className="w-7 h-7 rounded-full border-2 transition-all"
-                      style={{ background: c, borderColor: form.color === c ? "#1E1040" : "transparent", transform: form.color === c ? "scale(1.2)" : "scale(1)" }} />
-                  ))}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-sm font-medium text-ink-900 mb-1.5">Semester</label>
+                    <select
+                      value={form.semester}
+                      onChange={(e) => {
+                        const term = e.target.value as Term;
+                        const valid = yearsForTerm(term);
+                        // Switching term can leave a year that no longer applies,
+                        // so snap to the nearest valid one.
+                        const year = valid.includes(Number(form.year))
+                          ? form.year
+                          : String(defaultYearFor(term));
+                        setForm({ ...form, semester: term, year });
+                      }}
+                      className="w-full px-4 py-2.5 rounded-xl border border-purple-200 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 bg-purple-50/30">
+                      {TERMS.map(s => <option key={s} value={s}>{s}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-ink-900 mb-1.5">Year</label>
+                    <select value={form.year} onChange={(e) => setForm({ ...form, year: e.target.value })}
+                      className="w-full px-4 py-2.5 rounded-xl border border-purple-200 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 bg-purple-50/30">
+                      {yearsForTerm(form.semester as Term).map(y => <option key={y} value={String(y)}>{y}</option>)}
+                    </select>
+                  </div>
                 </div>
-              </div>
-              <div className="flex gap-3 pt-2">
-                <button type="button" onClick={() => setShowModal(false)} className="flex-1 border border-purple-200 text-purple-700 py-2.5 rounded-xl text-sm font-medium hover:bg-purple-50 transition-colors">Cancel</button>
-                <button type="submit" disabled={saving} className="flex-1 bg-purple-600 text-white py-2.5 rounded-xl text-sm font-medium hover:bg-purple-700 transition-colors disabled:opacity-50">
-                  {saving ? "Adding..." : "Add course"}
-                </button>
-              </div>
-            </form>
+                <div>
+                  <label className="block text-sm font-medium text-ink-900 mb-2">Color</label>
+                  <div className="flex gap-2">
+                    {COLORS.map(c => (
+                      <button key={c} aria-label={"Course color " + c} aria-pressed={form.color === c} type="button" onClick={() => setForm({ ...form, color: c })}
+                        className="w-7 h-7 rounded-full border-2 transition-all"
+                        style={{ background: c, borderColor: form.color === c ? "#1E1040" : "transparent", transform: form.color === c ? "scale(1.2)" : "scale(1)" }} />
+                    ))}
+                  </div>
+                </div>
+                {saveError && <p role="alert" className="text-sm text-bad">{saveError}</p>}
+                <div className="flex gap-3 pt-2">
+                  <button type="button" disabled={saving} onClick={closeForm} className="flex-1 border border-purple-200 text-purple-700 py-2.5 rounded-xl text-sm font-medium hover:bg-purple-50 transition-colors">Cancel</button>
+                  <button type="submit" disabled={saving} className="flex-1 bg-purple-600 text-white py-2.5 rounded-xl text-sm font-medium hover:bg-purple-700 transition-colors disabled:opacity-50">
+                    {saving ? "Adding..." : "Add course"}
+                  </button>
+                </div>
+              </form>
+            </fieldset>
           </div>
         </div>
       )}

@@ -27,7 +27,7 @@ function Logo() {
 
 const TOUR_STEPS = [
   { icon: "📊", title: "Track your grades", desc: "Add your courses and enter grades as you get them. Ampliscore calculates your current grade automatically." },
-  { icon: "🤖", title: "Predict your final grade", desc: "Upgrade to Pro to see exactly what score you need on remaining assignments to hit your target grade." },
+  { icon: "🤖", title: "Predict your final grade", desc: "Use the free final grade calculator to find the exam score you need to reach your goal." },
   { icon: "⭐", title: "Rate your professors", desc: "Share honest reviews with other students at your school. See ratings before you pick classes." },
   { icon: "🧮", title: "Plan your GPA", desc: "Use the GPA planner to run what-if scenarios. Drag sliders and see your GPA update in real time." },
 ];
@@ -35,6 +35,7 @@ const TOUR_STEPS = [
 export default function OnboardingPage() {
   const router = useRouter();
   const [step, setStep] = useState(0);
+  const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
   const [user, setUser] = useState<any>(null);
   const [form, setForm] = useState({
@@ -60,17 +61,23 @@ export default function OnboardingPage() {
   }, []);
 
   const handleSaveProfile = async () => {
-    if (!form.university) return;
+    if (!user || !form.university.trim() || saving) return;
     setSaving(true);
-    const supabase = createClient();
-    await supabase.from("profiles").update({
-      full_name: form.full_name,
-      university: form.university,
-      major: form.major,
-      year_of_study: form.year_of_study ? parseInt(form.year_of_study) : null,
-    }).eq("id", user.id);
-    setSaving(false);
-    setStep(3);
+    setSaveError("");
+    try {
+      const { error } = await createClient().from("profiles").update({
+        full_name: form.full_name,
+        university: form.university.trim(),
+        major: form.major,
+        year_of_study: form.year_of_study ? Number(form.year_of_study) : null,
+      }).eq("id", user.id).select("id").single();
+      if (error) throw error;
+      setStep(3);
+    } catch {
+      setSaveError("Couldn’t save your profile. Check your connection and try again.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleFinish = () => {
@@ -151,8 +158,8 @@ export default function OnboardingPage() {
                 Back
               </button>
               <button
-                onClick={() => form.university && setStep(2)}
-                disabled={!form.university}
+                onClick={() => form.university.trim() && setStep(2)}
+                disabled={!form.university.trim()}
                 className="flex-1 bg-brand-600 text-white h-11 rounded-lg text-sm font-medium hover:bg-brand-700 disabled:opacity-40"
               >
                 Continue →
@@ -193,13 +200,14 @@ export default function OnboardingPage() {
                 </select>
               </div>
             </div>
+            {saveError && <p className="mt-4 text-sm text-bad" role="alert">{saveError}</p>}
             <div className="flex gap-3 mt-6">
-              <button onClick={() => setStep(1)} className="flex-1 border border-ink-200 text-ink-900 h-11 rounded-lg text-sm font-medium hover:bg-brand-50">
+              <button disabled={saving} onClick={() => setStep(1)} className="flex-1 border border-ink-200 text-ink-900 h-11 rounded-lg text-sm font-medium hover:bg-brand-50">
                 Back
               </button>
               <button
                 onClick={handleSaveProfile}
-                disabled={saving}
+                disabled={saving || !user}
                 className="flex-1 bg-brand-600 text-white h-11 rounded-lg text-sm font-medium hover:bg-brand-700 disabled:opacity-50"
               >
                 {saving ? "Saving..." : "Continue →"}

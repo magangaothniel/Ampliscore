@@ -1,4 +1,5 @@
 "use client";
+import { planAccess } from "@/lib/planAccess";
 import ShareSetup from "@/components/ShareSetup";
 import { useState, useEffect } from "react";
 import Link from "next/link";
@@ -21,9 +22,10 @@ export default function CourseDetailPage() {
   const [assignments, setAssignments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [userId, setUserId] = useState("");
-  const [isPro, setIsPro] = useState(false);
+  const [access, setAccess] = useState(planAccess(null));
   const [scoringId, setScoringId] = useState<string | null>(null);
   const [scoreError, setScoreError] = useState("");
+  const [categoryError, setCategoryError] = useState("");
   const [showCatModal, setShowCatModal] = useState(false);
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [catForm, setCatForm] = useState({ name: "", weight: "" });
@@ -41,8 +43,8 @@ export default function CourseDetailPage() {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) { router.push("/login"); return; }
     setUserId(user.id);
-    const { data: profileData } = await supabase.from("profiles").select("is_pro").eq("id", user.id).single();
-    setIsPro(profileData?.is_pro || false);
+    const { data: profileData } = await supabase.from("profiles").select("is_pro,is_beta").eq("id", user.id).single();
+    setAccess(planAccess(profileData));
     const { data: courseData } = await supabase.from("courses").select("*").eq("id", id).single();
     const { data: catData } = await supabase.from("grade_categories").select("*").eq("course_id", id);
     const { data: assignData } = await supabase.from("assignments").select("*").eq("course_id", id).order("created_at", { ascending: false });
@@ -77,34 +79,39 @@ export default function CourseDetailPage() {
     invalidate("assignments");
   };
 
-  const handleAddCategory = async (e: React.FormEvent) => {
+  const saveCategory = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
+    const form = editingCat ? editCatForm : catForm;
+    if (!form.name.trim()) return setCategoryError("Enter a category name.");
     setSaving(true);
-    const supabase = createClient();
-    await supabase.from("grade_categories").insert({
-      course_id: id,
-      name: catForm.name,
-      weight: parseFloat(catForm.weight),
-    });
-    setCatForm({ name: "", weight: "" });
-    setShowCatModal(false);
-    await recalcAndPersist();
-    fetchAll();
-    setSaving(false);
-  };
-
-  const handleEditCategory = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
-    const supabase = createClient();
-    await supabase.from("grade_categories").update({
-      name: editCatForm.name,
-      weight: parseFloat(editCatForm.weight),
-    }).eq("id", editingCat.id);
-    setEditingCat(null);
-    await recalcAndPersist();
-    fetchAll();
-    setSaving(false);
+    setCategoryError("");
+    try {
+      const table = createClient().from("grade_categories");
+      const values = { name: form.name.trim(), weight: Number(form.weight) };
+      const query = editingCat
+        ? table.update(values).eq("id", editingCat.id).eq("course_id", id)
+        : table.insert({ ...values, course_id: id });
+      const { error } = await query.select("id").single();
+      if (error) throw error;
+    } catch {
+      setCategoryError("Couldn’t save the category. Check your connection and try again.");
+      setSaving(false);
+      return;
+    }
+    if (editingCat) setEditingCat(null);
+    else {
+      setCatForm({ name: "", weight: "" });
+      setShowCatModal(false);
+    }
+    try {
+      await recalcAndPersist();
+      await fetchAll();
+    } catch {
+      setOptimisticError("Category saved. Refresh the course to see the updated average.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleDeleteCategory = async (catId: string) => {
@@ -317,12 +324,12 @@ export default function CourseDetailPage() {
           <div className="bg-white rounded-xl border border-ink-200 shadow-card overflow-hidden">
             <div className="flex items-center justify-between px-5 py-4 border-b border-ink-100">
               <h2 className="font-medium text-ink-900">Grade categories</h2>
-              <button onClick={() => setShowCatModal(true)} className="text-sm text-brand-600 hover:underline">+ Add</button>
+              <button onClick={() => { setCategoryError(""); setShowCatModal(true); }} className="text-sm text-brand-600 hover:underline">+ Add</button>
             </div>
             {categories.length === 0 ? (
               <div className="py-10 text-center">
                 <p className="text-sm text-ink-400 mb-3">No categories yet</p>
-                <button onClick={() => setShowCatModal(true)} className="text-sm text-brand-600 hover:underline">Add a category</button>
+                <button onClick={() => { setCategoryError(""); setShowCatModal(true); }} className="text-sm text-brand-600 hover:underline">Add a category</button>
               </div>
             ) : (
               <div className="divide-y divide-ink-100">
@@ -344,7 +351,7 @@ export default function CourseDetailPage() {
                           )}
                         </div>
                         <button
-                          onClick={() => { setEditingCat(cat); setEditCatForm({ name: cat.name, weight: String(cat.weight) }); }}
+                          onClick={() => { setCategoryError(""); setEditingCat(cat); setEditCatForm({ name: cat.name, weight: String(cat.weight) }); }}
                           className="text-xs font-medium text-brand-600 hover:underline px-1.5 py-0.5 rounded"
                         >Edit</button>
                         <button
@@ -470,7 +477,7 @@ export default function CourseDetailPage() {
 
       {/* AI Grade Predictor */}
       <div className="mt-6 px-4 md:px-0 max-w-2xl mx-auto">
-        <AIGradePredictor course={course} categories={categories} assignments={assignments} isPro={isPro} />
+        <AIGradePredictor course={course} categories={categories} assignments={assignments} access={access} />
       </div>
 
             {/* Add Category Modal */}
@@ -479,9 +486,10 @@ export default function CourseDetailPage() {
           <div className="bg-white rounded-2xl p-6 w-full max-w-sm">
             <div className="flex items-center justify-between mb-5">
               <h2 className="text-lg font-medium text-ink-900">Add category</h2>
-              <button onClick={() => setShowCatModal(false)} aria-label="Close category dialog" title="Close category dialog" className="text-ink-400 hover:text-purple-900 text-xl">×</button>
+              <button disabled={saving} onClick={() => setShowCatModal(false)} aria-label="Close category dialog" title="Close category dialog" className="text-ink-400 hover:text-purple-900 text-xl">×</button>
             </div>
-            <form onSubmit={handleAddCategory} className="space-y-4">
+            <form onSubmit={saveCategory} className="space-y-4">
+              {categoryError && <p role="alert" className="text-sm text-bad">{categoryError}</p>}
               <div>
                 <label className="block text-sm font-medium text-ink-900 mb-1.5">Category name</label>
                 <input
@@ -500,13 +508,13 @@ export default function CourseDetailPage() {
                   value={catForm.weight}
                   onChange={(e) => setCatForm({ ...catForm, weight: e.target.value })}
                   placeholder="e.g. 30"
-                  min="1" max="100" required
+                  min="0.01" max="100" step="any" required
                   className="w-full px-4 h-11 rounded-lg border border-ink-200 text-sm bg-white focus:outline-none focus:border-brand-600 focus:ring-3 focus:ring-brand-100 transition-colors"
                 />
               </div>
               <p className="text-xs text-ink-400">Current total: {totalWeight}% — remaining: {100 - totalWeight}%</p>
               <div className="flex gap-3 pt-1">
-                <button type="button" onClick={() => setShowCatModal(false)} className="flex-1 border border-ink-200 text-ink-900 h-11 rounded-lg text-sm font-medium hover:bg-brand-50">Cancel</button>
+                <button type="button" disabled={saving} onClick={() => setShowCatModal(false)} className="flex-1 border border-ink-200 text-ink-900 h-11 rounded-lg text-sm font-medium hover:bg-brand-50">Cancel</button>
                 <button type="submit" disabled={saving} className="flex-1 bg-brand-600 text-white h-11 rounded-lg text-sm font-medium hover:bg-brand-700 disabled:opacity-50">
                   {saving ? "Adding..." : "Add"}
                 </button>
@@ -555,7 +563,7 @@ export default function CourseDetailPage() {
                     type="number"
                     value={assignForm.grade}
                     onChange={(e) => setAssignForm({ ...assignForm, grade: e.target.value })}
-                    placeholder="Blank"
+                    placeholder="Blank" step="any"
                     min="0"
                     className="w-full px-4 h-11 rounded-lg border border-ink-200 text-sm bg-white focus:outline-none focus:border-brand-600 focus:ring-3 focus:ring-brand-100 transition-colors"
                   />
@@ -566,8 +574,8 @@ export default function CourseDetailPage() {
                     type="number"
                     value={assignForm.max_grade}
                     onChange={(e) => setAssignForm({ ...assignForm, max_grade: e.target.value })}
-                    placeholder="100"
-                    required min="1"
+                    placeholder="100" step="any"
+                    required min="0.01"
                     className="w-full px-4 h-11 rounded-lg border border-ink-200 text-sm bg-white focus:outline-none focus:border-brand-600 focus:ring-3 focus:ring-brand-100 transition-colors"
                   />
                 </div>
@@ -610,9 +618,10 @@ export default function CourseDetailPage() {
           <div className="bg-white rounded-2xl p-6 w-full max-w-sm">
             <div className="flex items-center justify-between mb-5">
               <h2 className="text-lg font-medium text-ink-900">Edit category</h2>
-              <button onClick={() => setEditingCat(null)} aria-label="Close edit dialog" title="Close edit dialog" className="text-ink-400 hover:text-purple-900 text-xl">×</button>
+              <button disabled={saving} onClick={() => setEditingCat(null)} aria-label="Close edit dialog" title="Close edit dialog" className="text-ink-400 hover:text-purple-900 text-xl">×</button>
             </div>
-            <form onSubmit={handleEditCategory} className="space-y-4">
+            <form onSubmit={saveCategory} className="space-y-4">
+              {categoryError && <p role="alert" className="text-sm text-bad">{categoryError}</p>}
               <div>
                 <label className="block text-sm font-medium text-ink-900 mb-1.5">Category name</label>
                 <input
@@ -629,12 +638,12 @@ export default function CourseDetailPage() {
                   type="number"
                   value={editCatForm.weight}
                   onChange={(e) => setEditCatForm({ ...editCatForm, weight: e.target.value })}
-                  min="1" max="100" required
+                  min="0.01" max="100" step="any" required
                   className="w-full px-4 h-11 rounded-lg border border-ink-200 text-sm bg-white focus:outline-none focus:border-brand-600 focus:ring-3 focus:ring-brand-100 transition-colors"
                 />
               </div>
               <div className="flex gap-3 pt-1">
-                <button type="button" onClick={() => setEditingCat(null)} className="flex-1 border border-ink-200 text-ink-900 h-11 rounded-lg text-sm font-medium hover:bg-brand-50">Cancel</button>
+                <button type="button" disabled={saving} onClick={() => setEditingCat(null)} className="flex-1 border border-ink-200 text-ink-900 h-11 rounded-lg text-sm font-medium hover:bg-brand-50">Cancel</button>
                 <button type="submit" disabled={saving} className="flex-1 bg-brand-600 text-white h-11 rounded-lg text-sm font-medium hover:bg-brand-700 disabled:opacity-50">
                   {saving ? "Saving..." : "Save"}
                 </button>

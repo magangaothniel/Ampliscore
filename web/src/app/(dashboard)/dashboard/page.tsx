@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { planAccess } from "@/lib/planAccess";
 import { PLANS } from "@/lib/constants";
 import { createClient } from "@/lib/supabase";
 import { cached, invalidate } from "@/lib/cache";
@@ -97,6 +98,7 @@ export default function DashboardPage() {
   // the moment a student has two semesters of courses.
   const termCourses = courses.filter((c: any) => isCurrentTerm(c.semester, c.year));
   const semester = semesterGpa(termCourses);
+  const access = planAccess(profile);
   const cumulative = cumulativeGpa(semester, profile?.prior_gpa, profile?.prior_credits);
 
   if (loading) return (
@@ -138,10 +140,10 @@ export default function DashboardPage() {
         {courses.length === 0 && profile?.id && (
           <section className="mb-6 rounded-2xl border border-brand-200 bg-white p-6 shadow-card">
             <h2 className="font-display text-2xl font-bold text-ink-900">Set up your first course</h2>
-            <p className="mt-2 max-w-xl text-ink-600">Upload a syllabus, check the grading weights and deadlines, then save your course. You can add scores as you get them.</p>
+            <p className="mt-2 max-w-xl text-ink-600">Add a class and enter your first score to see your grade and GPA. You can also import grading weights and deadlines from a syllabus.</p>
             <div className="mt-5 flex flex-wrap items-center gap-4">
+              <Link className="rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white" href="/courses?add=manual">Add a course manually</Link>
               <ImportButton onClick={() => setImporting(true)} />
-              <Link className="text-sm font-medium text-brand-600 hover:underline" href="/courses">Add a course manually</Link>
             </div>
             {importing && (
               <SyllabusImport userId={profile.id} referralCode={profile.referral_code}
@@ -162,7 +164,7 @@ export default function DashboardPage() {
             <div className="bg-brand-800 rounded-xl p-4 flex items-center justify-between hover:bg-brand-900 transition-colors">
               <div>
                 <div className="text-white font-medium text-sm">Go Pro for unlimited courses</div>
-                <div className="text-brand-200 text-xs mt-0.5 hidden sm:block">AI grade prediction · GPA planner · at-risk alerts</div>
+                <div className="text-brand-200 text-xs mt-0.5 hidden sm:block">Track more than four classes in one place</div>
               </div>
               <div className="bg-white text-brand-800 px-3 md:px-4 py-2 rounded-lg text-xs md:text-sm font-medium flex-shrink-0 ml-3">
                 $4.99/mo
@@ -175,7 +177,7 @@ export default function DashboardPage() {
           <h1 className="font-display text-2xl md:text-3xl font-bold text-ink-900 tracking-tight">
             Hey {profile?.full_name?.split(" ")[0] || "there"}
           </h1>
-          <p className="text-ink-600 text-sm mt-1">Here is where {currentTermLabel()} stands right now.</p>
+          <p className="text-ink-600 text-sm mt-1">{currentTermLabel()} · Your semester GPA uses graded courses from this term.</p>
         </div>
 
         <div className="grid grid-cols-3 gap-3 md:gap-4 mb-6 md:mb-8">
@@ -199,6 +201,13 @@ export default function DashboardPage() {
             </div>
           ))}
         </div>
+
+        {courses.length > termCourses.length && (
+          <p className="mb-6 rounded-xl bg-white p-4 text-sm text-ink-600">
+            Courses from other terms won’t affect your {currentTermLabel()} GPA. Future courses count once their term starts and you enter a score.{" "}
+            <Link className="font-medium text-brand-700 underline" href="/courses">View all courses</Link>
+          </p>
+        )}
 
         {/* Due next */}
         <div className="bg-white rounded-xl border border-ink-200 shadow-card p-4 md:p-5 mb-6">
@@ -241,41 +250,34 @@ export default function DashboardPage() {
           )}
         </div>
 
-        {/* Pro feature teasers */}
-        {courses.length > 0 && !profile?.is_pro && (
-          <div className="grid grid-cols-3 gap-3 mb-6">
-            {[
-              { title: "AI grade prediction" },
-              { title: "At-risk alerts" },
-              { title: "GPA planner" },
-            ].map((f) => (
-              <Link key={f.title} href="/upgrade" className="bg-white rounded-xl p-4 border border-ink-200 hover:border-brand-300 transition-colors">
-                <div className="text-xs font-medium text-ink-900 leading-snug">{f.title}</div>
-                <div className="text-xs text-brand-600 mt-1 font-medium">Pro</div>
-              </Link>
-            ))}
+        {courses.length > 0 && (
+          <div className="mb-6 flex flex-wrap gap-4 text-sm font-medium text-brand-700">
+            <Link href={access.canPlan ? "/gpa" : "/upgrade"}>
+              {access.canPlan ? "Open GPA planner" : "Explore GPA planning with Pro"}
+            </Link>
+            <Link href={access.canPredict ? "/courses" : "/upgrade"}>
+              {access.canPredict ? "Choose a course for a grade estimate" : "Explore Pro grade estimates"}
+            </Link>
           </div>
         )}
 
         <div className="bg-white rounded-xl border border-ink-200 shadow-card overflow-hidden">
           <div className="flex items-center justify-between px-4 md:px-6 py-4 border-b border-ink-100">
             <h2 className="font-display font-bold text-ink-900">Your courses</h2>
-            <Link href="/courses" className="text-sm text-brand-600 font-medium hover:text-brand-700">Add course</Link>
+            <Link href="/courses?add=manual" className="text-sm text-brand-600 font-medium hover:text-brand-700">Add course</Link>
           </div>
           {termCourses.length === 0 ? (
             <div className="py-14 text-center px-4">
-              {/* Someone whose only courses are from a past term would otherwise
-                  see a bare empty state and think their work disappeared. */}
               <p className="text-ink-900 font-medium mb-1">
                 {courses.length > 0 ? `Nothing in ${currentTermLabel()} yet` : "No courses yet"}
               </p>
               <p className="text-ink-600 text-sm mb-5">
                 {courses.length > 0
-                  ? "Your earlier courses are still on the Courses page."
+                  ? "Your saved classes are listed under Courses."
                   : "Add your first course to see where you stand."}
               </p>
-              <Link href="/courses" className="inline-block bg-brand-600 text-white px-5 py-2.5 rounded-lg text-sm font-medium hover:bg-brand-700 transition-colors">
-                Add a course
+              <Link href={courses.length ? "/courses" : "/courses?add=manual"} className="inline-block bg-brand-600 text-white px-5 py-2.5 rounded-lg text-sm font-medium hover:bg-brand-700 transition-colors">
+                {courses.length ? "View courses" : "Add a course"}
               </Link>
             </div>
           ) : (

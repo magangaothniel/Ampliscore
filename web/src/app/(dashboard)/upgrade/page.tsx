@@ -1,4 +1,5 @@
 "use client";
+import { passesEnabled } from "@/lib/planAccess";
 import { useState } from "react";
 import Link from "next/link";
 
@@ -23,26 +24,17 @@ function Logo() {
 }
 
 const FREE_FEATURES = [
-  { text: "Track up to 4 classes", included: true },
-  { text: "Basic grade calculator", included: true },
-  { text: "Professor ratings", included: true },
-  { text: "GPA overview", included: true },
-  { text: "AI grade predictor", included: false },
-  { text: "Unlimited classes", included: false },
-  { text: "GPA what-if planner", included: false },
-  { text: "At-risk alerts", included: false },
-  { text: "Transcript tracker", included: false },
+  "Track up to 4 courses",
+  "Weighted grades and real-time GPA",
+  "Professor ratings",
+  ...(!passesEnabled ? ["GPA what-if planner"] : ["One syllabus scan"]),
 ];
 
 const PRO_FEATURES = [
-  { text: "Everything in Free", included: true },
-  { text: "Unlimited classes", included: true },
-  { text: "AI grade predictor", included: true },
-  { text: "GPA what-if planner", included: true },
-  { text: "At-risk alerts & warnings", included: true },
-  { text: "Full transcript tracker", included: true },
-  { text: "Semester history", included: true },
-  { text: "Priority support", included: true },
+  "Everything in Free",
+  "Unlimited courses",
+  "Final grade estimates",
+  ...(passesEnabled ? ["GPA what-if planner", "Additional syllabus scans"] : []),
 ];
 
 export default function UpgradePage() {
@@ -72,11 +64,10 @@ export default function UpgradePage() {
             ⚡ Upgrade to Pro
           </div>
           <h1 className="text-4xl font-medium text-ink-900 mb-4">
-            Know exactly where you stand.<br/>
-            <span className="text-brand-600">Never get blindsided again.</span>
+            Choose your plan
           </h1>
           <p className="text-lg text-ink-600 max-w-xl mx-auto">
-            Pro students catch failing grades 3 weeks earlier, hit their target GPA 2x more often, and spend less time stressing about finals.
+            Track your grades and GPA for free in up to four courses. Choose Pro to add more courses and estimate your final grades.
           </p>
         </div>
 
@@ -87,25 +78,24 @@ export default function UpgradePage() {
             <p className="text-sm text-ink-400 mb-6">Good for getting started</p>
             <div className="space-y-3 mb-6">
               {FREE_FEATURES.map((f) => (
-                <div key={f.text} className="flex items-center gap-2.5">
-                  <span className={`text-sm flex-shrink-0 ${f.included ? "text-emerald-500" : "text-ink-400"}`}>{f.included ? "✓" : "✗"}</span>
-                  <span className={`text-sm ${f.included ? "text-ink-900" : "text-ink-400 line-through"}`}>{f.text}</span>
+                <div key={f} className="flex items-center gap-2.5">
+                  <span className="text-sm text-emerald-600">✓</span>
+                  <span className="text-sm text-ink-900">{f}</span>
                 </div>
               ))}
             </div>
-            <div className="border border-ink-200 text-brand-600 py-2.5 rounded-xl text-sm font-medium text-center">Current plan</div>
+            <div className="border border-ink-200 text-brand-600 py-2.5 rounded-xl text-sm font-medium text-center">No credit card required</div>
           </div>
 
           <div className="bg-brand-600 rounded-2xl p-6 relative">
-            <div className="absolute top-4 right-4 bg-white/20 text-white text-xs font-medium px-3 py-1 rounded-full">Most popular</div>
             <h2 className="text-lg font-medium text-white mb-1">Pro</h2>
             <div className="text-3xl font-medium text-white mb-1">$4.99<span className="text-sm text-purple-300 font-normal">/month</span></div>
-            <p className="text-sm text-purple-200 mb-6">Less than one coffee a month</p>
+            <p className="text-sm text-purple-200 mb-6">For students tracking more than four classes</p>
             <div className="space-y-3 mb-6">
               {PRO_FEATURES.map((f) => (
-                <div key={f.text} className="flex items-center gap-2.5">
+                <div key={f} className="flex items-center gap-2.5">
                   <span className="text-green-300 text-sm flex-shrink-0">✓</span>
-                  <span className="text-sm text-white">{f.text}</span>
+                  <span className="text-sm text-white">{f}</span>
                 </div>
               ))}
             </div>
@@ -114,29 +104,11 @@ export default function UpgradePage() {
               className="w-full bg-white text-brand-700 py-3 rounded-xl text-sm font-medium hover:bg-brand-50 transition-colors disabled:opacity-50">
               {loading ? "Redirecting to checkout..." : "Upgrade to Pro — $4.99/mo"}
             </button>
-            {process.env.NEXT_PUBLIC_PASSES === "true" && <div className="mt-3 space-y-3 text-sm text-white">
+            {passesEnabled && <div className="mt-3 space-y-3 text-sm text-white">
               <button className="w-full rounded-xl border p-3" disabled={loading} onClick={() => handleUpgrade("semester")}>Semester Pass · $12.99 once for 4 months</button>
               <button className="w-full rounded-xl border p-3" disabled={loading} onClick={() => handleUpgrade("annual")}>Annual Pass · $24.99/year</button>
             </div>}
-            <p className="text-xs text-white text-center mt-3">Monthly and annual plans renew until canceled.</p>
-          </div>
-        </div>
-
-        <div className="mb-16">
-          <h2 className="font-display text-2xl font-bold tracking-tight text-ink-900 text-center mb-8">What you unlock with Pro</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            {[
-              { icon: "🤖", title: "AI grade predictor", desc: "See your exact final grade before you sit the exam. Know what score you need on every remaining assignment." },
-              { icon: "🔔", title: "At-risk alerts", desc: "Get warned the moment a class drops below passing — weeks before it's too late to fix it." },
-              { icon: "🧮", title: "GPA what-if planner", desc: "Drag a slider and watch your GPA update in real time. Plan your semester before it happens." },
-              { icon: "📁", title: "Transcript tracker", desc: "Every semester, every grade, your full academic history in one place." },
-            ].map((f) => (
-              <div key={f.title} className="bg-white rounded-xl border border-ink-200 shadow-card p-5">
-                <div className="text-2xl mb-3">{f.icon}</div>
-                <h3 className="font-medium text-ink-900 mb-2 text-sm">{f.title}</h3>
-                <p className="text-xs text-ink-600 leading-relaxed">{f.desc}</p>
-              </div>
-            ))}
+            <p className="text-xs text-white text-center mt-3">{passesEnabled ? "Monthly and annual plans renew until canceled. The Semester Pass ends after four months." : "Renews monthly until canceled."}</p>
           </div>
         </div>
 
@@ -144,10 +116,10 @@ export default function UpgradePage() {
           <h2 className="font-display text-2xl font-bold tracking-tight text-ink-900 text-center mb-8">Common questions</h2>
           <div className="space-y-4">
             {[
-              { q: "Can I cancel anytime?", a: "Yes — cancel with one click from your account settings. No questions asked, no penalties." },
-              { q: "What happens to my data if I cancel?", a: "Your grades and courses stay in your account forever. You just lose access to Pro features." },
-              { q: "Is my payment information secure?", a: "100%. Payments are processed by Stripe, the same system used by Amazon and Google. We never see your card details." },
-              { q: "Do I need Pro to use professor ratings?", a: "No — professor ratings are free for everyone. Pro unlocks the grade tracking and GPA planning features." },
+              { q: "Can I cancel anytime?", a: "You can cancel a recurring web subscription in Settings and keep access until the end of the paid period." },
+              { q: "What happens to my data if I cancel?", a: "You keep your courses and grades. You can add courses again once you’re below the free limit." },
+              { q: "Is my payment information secure?", a: "Stripe handles web payments. Ampliscore does not store your full card number." },
+              { q: "Can I track my GPA for free?", a: "Yes. Enter scores in up to four courses to see your class grades and GPA update. Professor ratings are free too." },
             ].map((item) => (
               <div key={item.q} className="bg-white rounded-xl border border-ink-200 shadow-card p-5">
                 <h3 className="font-medium text-ink-900 mb-2 text-sm">{item.q}</h3>
@@ -157,15 +129,9 @@ export default function UpgradePage() {
           </div>
         </div>
 
-        <div className="bg-brand-600 rounded-2xl p-8 text-center">
-          <h2 className="text-2xl font-medium text-white mb-2">Ready to take control of your GPA?</h2>
-          <p className="text-purple-200 text-sm mb-6">Join thousands of students who never get surprised by their grades.</p>
-          <button onClick={() => handleUpgrade("monthly")} disabled={loading}
-            className="bg-white text-brand-700 px-8 py-3 rounded-xl font-medium hover:bg-brand-50 transition-colors disabled:opacity-50 text-sm">
-            {loading ? "Redirecting..." : "Get Ampliscore Pro — $4.99/mo"}
-          </button>
-          <p className="text-purple-300 text-xs mt-3">Cancel anytime · Secure payment via Stripe</p>
-        </div>
+        <p className="text-center">
+          <Link href="/dashboard" className="font-medium text-brand-700">Back to my dashboard</Link>
+        </p>
       </div>
     </main>
   );
