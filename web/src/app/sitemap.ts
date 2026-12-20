@@ -4,6 +4,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const baseUrl = 'https://ampliscore.app'
 
   return [
+    { url: baseUrl + "/final-grade-calculator", priority: 0.9 },
+    { url: baseUrl + "/gpa-calculator", priority: 0.9 },
     {
       url: baseUrl,
       lastModified: new Date(),

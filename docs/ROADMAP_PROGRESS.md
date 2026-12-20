@@ -4,6 +4,8 @@
 
 - Sprint 1 already implemented. Isolated rendering passed for trigger, upload, four-course limit and referral after the final slot. Verified Courses mounting and review flow in source. No paid scan.
 
+- 6f8168f recorded Sprint 1. Public final exam and GPA calculators include local calculations, canonical and Open Graph metadata, sitemap entries and signup links. Web TypeScript and eight tests passed.
+
 ## Next
 
-Ship public calculators.
+Add private-by-default syllabus setup sharing.
