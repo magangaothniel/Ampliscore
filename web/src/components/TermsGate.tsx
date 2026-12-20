@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase";
 
 export default function TermsGate({ profile }: { profile: any }) {
   const [show, setShow] = useState(false);
+  const [error, setError] = useState(false);
   const [accepting, setAccepting] = useState(false);
 
   useEffect(() => {
@@ -14,9 +15,13 @@ export default function TermsGate({ profile }: { profile: any }) {
   const handleAccept = async () => {
     setAccepting(true);
     const supabase = createClient();
-    await supabase.from("profiles").update({ terms_accepted: true, terms_accepted_at: new Date().toISOString() }).eq("id", profile.id);
-    setShow(false);
+    const { error } = await supabase.from("profiles").update({ terms_accepted: true, terms_accepted_at: new Date().toISOString() }).eq("id", profile.id).select("id").single();
     setAccepting(false);
+    setError(!!error);
+    if (!error) {
+      setShow(false);
+      window.dispatchEvent(new Event("profile-updated"));
+    }
   };
 
   if (!show) return null;
@@ -44,6 +49,7 @@ export default function TermsGate({ profile }: { profile: any }) {
           <Link href="/privacy" target="_blank" className="text-purple-600 hover:underline font-medium">Privacy Policy</Link>.
         </p>
 
+        {error && <p role="alert" className="mb-3 text-sm text-red-700">Couldn’t save your acceptance. Please try again.</p>}
         <button
           onClick={handleAccept}
           disabled={accepting}

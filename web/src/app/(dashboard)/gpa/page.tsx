@@ -65,7 +65,7 @@ export default function GPAPage() {
       .map((course: any) => {
       const cats = (catData || []).filter((c: any) => c.course_id === course.id);
       const courseAssigns = (assignData || []).filter((a: any) => a.course_id === course.id && a.completed);
-      return { ...course, current_grade: courseGrade(cats, courseAssigns) };
+      return { ...course, hasGrades: courseAssigns.length > 0, current_grade: courseGrade(cats, courseAssigns) };
     });
     setCourses(liveCourses);
     const initial: Record<string, number> = {};
@@ -77,8 +77,8 @@ export default function GPAPage() {
   // Each figure blends with what the student was carrying in, so the planner
   // agrees with the dashboard. With no prior data these fall back to
   // semester-only, which is what they always were.
-  const blend = (rows: { grade: number; credits: number }[]) => {
-    const sem = semesterGpa(rows.map(r => ({ current_grade: r.grade, credits: r.credits })));
+  const blend = (rows: { grade: number; credits: number; hasGrades?: boolean }[]) => {
+    const sem = semesterGpa(rows.map(r => ({ current_grade: r.grade, credits: r.credits, hasGrades: r.hasGrades })));
     const cum = cumulativeGpa(sem, prior.gpa, prior.credits);
     return cum !== null ? cum : sem.gpa;
   };
@@ -86,18 +86,16 @@ export default function GPAPage() {
   const hasPrior = prior.gpa !== null && prior.credits !== null && prior.credits > 0;
 
   const currentGPA = blend(
-    courses.map(c => ({ grade: c.current_grade || 0, credits: c.credits || 3 }))
+    courses.map(c => ({ grade: c.current_grade || 0, credits: c.credits || 3, hasGrades: c.hasGrades }))
   );
 
-  const whatIfGPA = blend(
-    courses.map(c => ({ grade: whatIfGrades[c.id] ?? c.current_grade ?? 0, credits: c.credits || 3 }))
-  );
-
-  const allCourses = [
-    ...courses.map(c => ({ name: c.name, credits: c.credits || 3, grade: whatIfGrades[c.id] ?? c.current_grade ?? 0 })),
-    ...hypothetical,
-  ];
-  const combinedGPA = blend(allCourses.map(c => ({ grade: c.grade, credits: c.credits })));
+  const projectedCourses = courses.map(c => {
+    const grade = whatIfGrades[c.id] ?? c.current_grade ?? 0;
+    return { name: c.name, credits: c.credits || 3, grade, hasGrades: c.hasGrades || grade > 0 };
+  });
+  const whatIfGPA = blend(projectedCourses);
+  const allCourses = [...projectedCourses, ...hypothetical];
+  const combinedGPA = blend(allCourses);
 
   const neededPerCourse = () => {
     if (hypothetical.length === 0 && courses.length === 0) return null;

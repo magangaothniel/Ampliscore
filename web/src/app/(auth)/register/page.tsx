@@ -31,6 +31,7 @@ function RegisterForm() {
   const [refCode, setRefCode] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [checkEmail, setCheckEmail] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
 
   useEffect(() => {
@@ -47,6 +48,7 @@ function RegisterForm() {
       email: form.email,
       password: form.password,
       options: {
+        emailRedirectTo: "https://ampliscore.app/auth/confirm",
         data: {
           full_name: form.fullName,
           university: form.university,
@@ -57,17 +59,38 @@ function RegisterForm() {
       },
     });
     if (error) { setError(error.message); setLoading(false); return; }
-    router.push("/dashboard");
+    if (!data.session) {
+      setLoading(false);
+      setCheckEmail(true);
+      return;
+    }
+    router.replace("/dashboard");
   };
 
   const handleGoogleLogin = async () => {
     setGoogleLoading(true);
     const supabase = createClient();
-    await supabase.auth.signInWithOAuth({
+    const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: "https://ampliscore.app/auth/confirm" },
     });
+    if (error) {
+      setError(error.message);
+      setGoogleLoading(false);
+    }
   };
+
+  if (checkEmail) return (
+    <main className="grid min-h-screen place-items-center bg-brand-50 px-4">
+      <section role="status" className="w-full max-w-md space-y-4 rounded-xl bg-white p-8 shadow-card">
+        <h1 className="font-display text-2xl font-bold text-ink-900">Check your email</h1>
+        <p className="break-words text-ink-600">Look for a confirmation link at {form.email}. Open it to finish signing up and import your first syllabus.</p>
+        <p className="text-sm text-ink-600">Check your spam folder if it hasn’t arrived.</p>
+        <Link href="/login" className="block font-medium text-brand-600">Already confirmed? Log in</Link>
+        <button className="text-sm underline" onClick={() => setCheckEmail(false)}>Use a different email</button>
+      </section>
+    </main>
+  );
 
   return (
     <main className="min-h-screen bg-[#F5F3FF] flex items-center justify-center px-4">

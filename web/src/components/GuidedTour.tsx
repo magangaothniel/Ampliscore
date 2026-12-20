@@ -6,7 +6,8 @@ import { createClient } from "@/lib/supabase";
 
 export default function GuidedTour({ profile }: { profile: any }) {
   useEffect(() => {
-    if (!profile || profile.has_taken_tour) return;
+    // Keep the tour out of the first course setup and the initial GPA prompt.
+    if (!profile?.terms_accepted || !profile.gpa_prompt_seen || profile.has_taken_tour) return;
     const driverObj = driver({
       showProgress: true,
       animate: true,
@@ -22,7 +23,7 @@ export default function GuidedTour({ profile }: { profile: any }) {
         { element: "#tour-dashboard", popover: { title: "📊 Your Dashboard", description: "See your overall GPA, at-risk courses, and a summary of all your classes at a glance.", side: "bottom", align: "start" } },
         { element: "#tour-courses", popover: { title: "📚 Courses", description: "Add your courses here. Track grades by category with weighted averages calculated automatically.", side: "bottom", align: "start" } },
         { element: "#tour-professors", popover: { title: "⭐ Professor Ratings", description: "Rate your professors and see honest reviews from other students at your university.", side: "bottom", align: "start" } },
-        { element: "#tour-gpa", popover: { title: "�� GPA Planner", description: "Run what-if scenarios. See exactly what grades you need to hit your GPA goal.", side: "bottom", align: "start" } },
+        { element: "#tour-gpa", popover: { title: "GPA Planner", description: "Run what-if scenarios. See exactly what grades you need to hit your GPA goal.", side: "bottom", align: "start" } },
         { element: "#tour-profile", popover: { title: "👤 Your Profile", description: "Upload a profile picture and manage your account settings here.", side: "bottom", align: "end" } },
       ],
       onDestroyStarted: async () => {
