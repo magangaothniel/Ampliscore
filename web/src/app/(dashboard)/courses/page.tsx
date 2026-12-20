@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase";
 import ScheduleImport from "@/components/ScheduleImport";
+import SyllabusImport, { ImportButton } from "@/components/SyllabusImport";
 import { cached, invalidate } from "@/lib/cache";
 import { getLetterGrade, getGradeColor } from "@/lib/utils";
 
@@ -39,6 +40,7 @@ export default function CoursesPage() {
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [userId, setUserId] = useState<string>("");
   const [form, setForm] = useState({
@@ -78,6 +80,7 @@ export default function CoursesPage() {
   const isPro = profile?.is_pro;
   const atLimit = !isPro && courses.length >= FREE_LIMIT;
   const nearLimit = !isPro && courses.length === FREE_LIMIT - 1;
+  const slotsLeft = isPro ? 99 : Math.max(0, FREE_LIMIT - courses.length);
 
   const handleAddCourse = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -148,20 +151,23 @@ export default function CoursesPage() {
     <main className="min-h-screen bg-[#F5F3FF]">
 
       <div className="max-w-5xl mx-auto px-6 py-8">
-        <div className="flex items-start justify-between mb-6">
+        <div className="flex flex-wrap items-start justify-between gap-3 mb-6">
           <div>
             <h1 className="font-display text-2xl md:text-3xl font-bold text-ink-900 tracking-tight">My courses</h1>
             <p className="text-sm text-ink-600 mt-1">{courses.length} course{courses.length !== 1 ? "s" : ""} this semester</p>
           </div>
-          {atLimit ? (
-            <Link href="/upgrade" className="flex items-center gap-2 bg-purple-600 text-white px-4 py-2 rounded-xl text-sm font-medium hover:bg-purple-700 transition-colors">
-              ⚡ Upgrade to add more
-            </Link>
-          ) : (
-            <button onClick={() => setShowModal(true)} className="bg-purple-600 text-white px-4 py-2 rounded-xl text-sm font-medium hover:bg-purple-700 transition-colors">
-              + Add course
-            </button>
-          )}
+          <div className="flex flex-wrap gap-2">
+            <ImportButton onClick={() => setImporting(true)} />
+            {atLimit ? (
+              <Link href="/upgrade" className="flex items-center gap-2 bg-purple-600 text-white px-4 py-2 rounded-xl text-sm font-medium hover:bg-purple-700 transition-colors">
+                ⚡ Upgrade to add more
+              </Link>
+            ) : (
+              <button onClick={() => setShowModal(true)} className="bg-white border border-purple-200 text-purple-700 px-4 py-2 rounded-xl text-sm font-medium hover:bg-purple-50 transition-colors">
+                + Add course
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Free tier usage bar */}
@@ -289,6 +295,19 @@ export default function CoursesPage() {
         )}
       </div>
 
+      {importing && (
+        <SyllabusImport
+          userId={userId}
+          referralCode={profile?.referral_code}
+          semester={form.semester}
+          year={Number(form.year)}
+          slotsLeft={slotsLeft}
+          freeLimit={FREE_LIMIT}
+          onClose={() => setImporting(false)}
+          onImported={fetchCourses}
+        />
+      )}
+
       {/* Add Course Modal */}
       {showModal && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-4">
@@ -297,11 +316,12 @@ export default function CoursesPage() {
               <h2 className="text-lg font-medium text-ink-900">Add a course</h2>
               <button onClick={() => setShowModal(false)} aria-label="Close dialog" title="Close dialog" className="text-ink-400 hover:text-purple-900 text-xl">×</button>
             </div>
+            <ImportButton onClick={() => { setShowModal(false); setImporting(true); }} />
             <ScheduleImport
               userId={userId}
               semester={form.semester}
               year={form.year}
-              slotsLeft={isPro ? 99 : Math.max(0, FREE_LIMIT - courses.length)}
+              slotsLeft={slotsLeft}
               onImported={() => { setShowModal(false); fetchCourses(); }}
             />
             <form onSubmit={handleAddCourse} className="space-y-4">

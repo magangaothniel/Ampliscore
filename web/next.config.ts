@@ -1,5 +1,10 @@
 import type { NextConfig } from "next";
 
+const azureApi = process.env.NEXT_PUBLIC_AZURE_API_URL?.trim() ||
+  (process.env.VERCEL_ENV === "production"
+    ? "https://ca-ampliscore-api.delightfulmoss-f563e496.centralus.azurecontainerapps.io"
+    : "");
+const azureOrigin = azureApi ? new URL(azureApi).origin : "";
 const SUPABASE = "https://zykldxurxazvcatvfxkd.supabase.co";
 
 // Scripts stay 'unsafe-inline' because Next injects inline hydration scripts.
@@ -12,7 +17,7 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob: https://lh3.googleusercontent.com ${SUPABASE}`,
   "font-src 'self' data:",
-  `connect-src 'self' ${SUPABASE} wss://zykldxurxazvcatvfxkd.supabase.co https://api.anthropic.com https://api.stripe.com`,
+  `connect-src 'self' ${SUPABASE} ${azureOrigin} wss://zykldxurxazvcatvfxkd.supabase.co https://api.anthropic.com https://api.stripe.com`,
   "frame-src https://js.stripe.com https://hooks.stripe.com",
   "form-action 'self' https://checkout.stripe.com https://accounts.google.com",
   "frame-ancestors 'none'",
@@ -23,6 +28,7 @@ const csp = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  env: { NEXT_PUBLIC_AZURE_API_URL: azureApi },
 
   async redirects() {
     return [
