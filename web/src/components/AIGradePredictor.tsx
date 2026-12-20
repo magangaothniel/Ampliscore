@@ -1,15 +1,16 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import type { planAccess } from "@/lib/planAccess";
 import { createClient } from "@/lib/supabase";
 
 interface Props {
   course: any;
   categories: any[];
   assignments: any[];
-  isPro: boolean;
+  access: ReturnType<typeof planAccess>;
 }
 
-export default function AIGradePredictor({ course, categories, assignments, isPro }: Props) {
+export default function AIGradePredictor({ course, categories, assignments, access }: Props) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState("");
@@ -19,6 +20,7 @@ export default function AIGradePredictor({ course, categories, assignments, isPr
 
   const runPredictor = async () => {
     setLoading(true);
+    setLimitInfo(null);
     setResult("");
     setLimitReached(false);
 
@@ -74,15 +76,15 @@ export default function AIGradePredictor({ course, categories, assignments, isPr
     setLoading(false);
   };
 
-  if (!isPro) {
+  if (!access.canPredict) {
     return (
       <div className="bg-gradient-to-r from-purple-600 to-purple-700 rounded-2xl p-5 text-white">
         <div className="flex items-center gap-2 mb-1">
           <span className="text-lg">🤖</span>
-          <span className="font-semibold">AI Grade Predictor</span>
+          <span className="font-semibold">Grade Predictor</span>
           <span className="text-xs bg-white/20 px-2 py-0.5 rounded-full font-medium">Pro</span>
         </div>
-        <p className="text-sm text-purple-100 mb-3">Get AI-powered predictions on your final grade and exactly what you need to hit your target.</p>
+        <p className="text-sm text-purple-100 mb-3">Estimate your final grade using the scores you’ve recorded so far.</p>
         <a href="/upgrade" className="inline-block bg-white text-purple-700 text-sm font-semibold px-4 py-2 rounded-xl hover:bg-purple-50 transition-colors">
           Upgrade to Pro — $4.99/mo
         </a>
@@ -92,12 +94,12 @@ export default function AIGradePredictor({ course, categories, assignments, isPr
 
   return (
     <div className="bg-white rounded-2xl border border-purple-100 overflow-hidden">
-      <button onClick={() => { setOpen(!open); if (!open && !result) runPredictor(); }}
+      <button onClick={() => { setOpen(!open); if (!open && !result && !loading) runPredictor(); }}
         className="w-full flex items-center justify-between px-5 py-4 hover:bg-purple-50/50 transition-colors">
         <div className="flex items-center gap-2">
           <span className="text-lg">🤖</span>
-          <span className="font-medium text-ink-900">AI Grade Predictor</span>
-          <span className="text-xs bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full font-medium">Pro</span>
+          <span className="font-medium text-ink-900">Grade Predictor</span>
+          <span className="text-xs bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full font-medium">{access.pro ? "Pro" : "Beta"}</span>
         </div>
         <svg className={`w-4 h-4 text-purple-400 transition-transform ${open ? "rotate-180" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -132,14 +134,14 @@ export default function AIGradePredictor({ course, categories, assignments, isPr
           {loading && (
             <div className="flex items-center gap-3 py-6 justify-center">
               <div className="w-5 h-5 border-2 border-purple-600 border-t-transparent rounded-full animate-spin" />
-              <span className="text-sm text-ink-600">Claude is analyzing your grades...</span>
+              <span className="text-sm text-ink-600">Calculating your estimate…</span>
             </div>
           )}
 
           {result && !loading && (
             <div className="bg-[#F5F3FF] rounded-xl p-4">
               <p className="text-sm text-ink-900 leading-relaxed whitespace-pre-wrap">{result}</p>
-              <p className="text-xs text-ink-400 mt-3">Powered by Claude AI · Based on your current grades</p>
+              <p className="text-xs text-ink-400 mt-3">Estimate based on your recorded grades</p>
             </div>
           )}
         </div>

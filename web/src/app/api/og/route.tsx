@@ -30,7 +30,7 @@ export async function GET() {
           </div>
 
           <div style={{ display: "flex", gap: "14px" }}>
-            {["Free to start", "500+ universities", "AI grade predictor"].map((text) => (
+            {["Free to start", "Live GPA", "Weighted grades"].map((text) => (
               <div key={text} style={{ display: "flex", background: "#F5F3FF", color: "#7C3AED", padding: "12px 24px", borderRadius: "100px", fontSize: "20px", fontWeight: "600", border: "1px solid #DDD6FE" }}>
                 {text}
               </div>

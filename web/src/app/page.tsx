@@ -1,3 +1,4 @@
+import { passesEnabled } from "@/lib/planAccess";
 import GpaExample from "@/components/GpaExample";
 import Link from "next/link";
 
@@ -115,7 +116,7 @@ export default function LandingPage() {
             <div className="font-display text-3xl font-bold text-ink-900 tnum mb-5">
               $0<span className="text-sm text-ink-400 font-normal font-sans">/mo</span>
             </div>
-            {["Real-time GPA tracking", "Up to 4 courses", "Weighted class grades", "Professor ratings"].map((f) => (
+            {["Real-time GPA tracking", "Up to 4 courses", "Weighted class grades", "Professor ratings", ...(!passesEnabled ? ["GPA planner"] : ["One syllabus scan"])].map((f) => (
               <div key={f} className="flex items-start gap-2 text-sm text-ink-600 mb-2.5">
                 <span className="text-good mt-0.5">✓</span> {f}
               </div>
@@ -130,7 +131,7 @@ export default function LandingPage() {
             <div className="font-display text-3xl font-bold text-white tnum mb-5">
               $4.99<span className="text-sm text-brand-300 font-normal font-sans">/mo</span>
             </div>
-            {["Unlimited courses", "AI grade prediction", "GPA planner", "At-risk alerts", "Weekly email digest"].map((f) => (
+            {["Everything in Free", "Unlimited courses", "Final grade estimates", ...(passesEnabled ? ["GPA planner", "Additional syllabus scans"] : [])].map((f) => (
               <div key={f} className="flex items-start gap-2 text-sm text-brand-100 mb-2.5">
                 <span className="text-white mt-0.5">✓</span> {f}
               </div>

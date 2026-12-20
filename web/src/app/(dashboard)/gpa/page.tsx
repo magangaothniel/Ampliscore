@@ -6,7 +6,8 @@ import { createClient } from "@/lib/supabase";
 import { cached, invalidate } from "@/lib/cache";
 import { getLetterGrade, getGradeColor } from "@/lib/utils";
 import { semesterGpa, cumulativeGpa, formatGpa, courseGrade, projectedCourse, requiredPlannedGpa } from "@/lib/gpa";
-import { isCurrentTerm } from "@/lib/terms";
+import { planAccess } from "@/lib/planAccess";
+import { currentTermLabel, isCurrentTerm } from "@/lib/terms";
 
 function Logo() {
   return (
@@ -58,7 +59,7 @@ export default function GPAPage() {
     // showed cumulative, so the same student saw two different GPAs.
     const { data: profileRow } = await supabase
       .from("profiles").select("prior_gpa, prior_credits, is_pro, is_beta").eq("id", user.id).single();
-    setCanPlan(Boolean(profileRow?.is_pro || profileRow?.is_beta));
+    setCanPlan(planAccess(profileRow).canPlan);
     setPrior({ gpa: profileRow?.prior_gpa ?? null, credits: profileRow?.prior_credits ?? null });
     // Matches the dashboard: planning is about the term in progress, so a
     // finished course shouldn't sit in the what-if sliders.
@@ -113,7 +114,7 @@ export default function GPAPage() {
     </div>
   );
 
-  if (process.env.NEXT_PUBLIC_PASSES === "true" && !canPlan) return (
+  if (!canPlan) return (
     <main className="mx-auto max-w-xl space-y-5 px-5 py-12">
       <h1 className="text-2xl font-bold">{hasPrior ? "Cumulative" : "Current"} GPA · {formatGpa(currentGPA)}</h1>
       <p>Model future grades and scholarship targets with Pro.</p>
@@ -161,8 +162,8 @@ export default function GPAPage() {
             </div>
             {courses.length === 0 ? (
               <div className="py-10 text-center">
-                <p className="text-sm text-ink-400">No courses yet</p>
-                <Link href="/courses" className="text-sm text-purple-600 hover:underline mt-1 block">Add courses first</Link>
+                <p className="text-sm text-ink-400">No courses for {currentTermLabel()} yet. Other semesters are listed under Courses.</p>
+                <Link href="/courses" className="text-sm text-purple-600 hover:underline mt-1 block">View all courses</Link>
               </div>
             ) : (
               <div className="divide-y divide-purple-50">

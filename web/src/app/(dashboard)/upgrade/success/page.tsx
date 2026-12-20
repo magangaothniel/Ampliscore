@@ -12,8 +12,8 @@ const UNLOCKED = [
     cta: "Add a course",
   },
   {
-    title: "AI grade prediction",
-    body: "See the grade each class is heading toward, and what you need on the work that is left.",
+    title: "Final grade estimates",
+    body: "Estimate your final grade using scores you’ve already recorded.",
     href: "/courses",
     cta: "Open a course",
   },
@@ -138,24 +138,16 @@ function SuccessContent() {
 
         <div className="bg-white border border-ink-200 rounded-xl p-5">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-600 mb-3">
-            Your subscription
+            Your Pro access
           </h3>
           <div className="space-y-2 text-sm">
             <div className="flex justify-between">
               <span className="text-ink-600">Plan</span>
               <span className="text-ink-900 font-medium">Ampliscore Pro</span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-ink-600">Price</span>
-              <span className="text-ink-900 font-medium tnum">$4.99 / month</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-ink-600">Renews</span>
-              <span className="text-ink-900 font-medium">Monthly, until you cancel</span>
-            </div>
           </div>
           <p className="text-sm text-ink-600 leading-relaxed mt-4 pt-4 border-t border-ink-100">
-            Cancel any time from{" "}
+            Check your receipt for pricing and renewal details. Manage recurring subscriptions in{" "}
             <Link href="/settings" className="text-brand-600 font-medium hover:text-brand-700">
               Settings
             </Link>

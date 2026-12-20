@@ -84,7 +84,7 @@ function RegisterForm() {
     <main className="grid min-h-screen place-items-center bg-brand-50 px-4">
       <section role="status" className="w-full max-w-md space-y-4 rounded-xl bg-white p-8 shadow-card">
         <h1 className="font-display text-2xl font-bold text-ink-900">Check your email</h1>
-        <p className="break-words text-ink-600">Look for a confirmation link at {form.email}. Open it to finish signing up and import your first syllabus.</p>
+        <p className="break-words text-ink-600">Look for a confirmation link at {form.email}. Open it to finish signing up and start tracking your GPA.</p>
         <p className="text-sm text-ink-600">Check your spam folder if it hasn’t arrived.</p>
         <Link href="/login" className="block font-medium text-brand-600">Already confirmed? Log in</Link>
         <button className="text-sm underline" onClick={() => setCheckEmail(false)}>Use a different email</button>

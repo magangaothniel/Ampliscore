@@ -1,3 +1,4 @@
+import { planAccess } from "@/lib/planAccess";
 import { azureFeature } from "@/lib/azureServer";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
@@ -30,7 +31,8 @@ export async function POST(req: NextRequest) {
   if (!profile) return NextResponse.json({ error: "Profile not found" }, { status: 404 });
 
   // Check access
-  if (!profile.is_pro && !profile.is_beta) {
+  const access = planAccess(profile);
+  if (!access.canPredict) {
     return NextResponse.json({ error: "upgrade_required" }, { status: 403 });
   }
 
@@ -38,7 +40,7 @@ export async function POST(req: NextRequest) {
   const currentMonth = now.toISOString().slice(0,7);
   const sameMonth = profile.ai_predictions_reset_date?.slice(0,7) === currentMonth;
   const used = sameMonth ? profile.ai_predictions_used ?? 0 : 0;
-  const cap = profile.is_beta ? 10 : 50;
+  const cap = access.predictionCap;
   if (used >= cap) {
     return NextResponse.json({ error:"limit_reached", used, cap }, {status:429});
   }
