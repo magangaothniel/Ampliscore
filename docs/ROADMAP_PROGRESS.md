@@ -28,6 +28,8 @@
 
 - Corrected the pending sharing migration to include manually marked exams and preserve exam markers in recipient calendars. In-memory PostgreSQL covered snapshot contents, dates, independent copies, free limits, retries and revocation. To repeat locally, install @electric-sql/pglite@0.3.14 in a temporary npm prefix and run `NODE_PATH="$prefix/node_modules" node web/tests/sql/check-sharing.cjs` from the repository root.
 
+- Checkout confirmation now waits for verified Pro access. Simulated browser checks covered a missing checkout ID, signed-out visitor, delayed grant and successful retry. Stripe test-mode checkout and webhook tests remain outstanding.
+
 ## Next
 
 Confirm the Azure retention configuration and stage setup sharing, access and billing using HUMAN_ACTION_ITEMS.md. Mobile work is paused.

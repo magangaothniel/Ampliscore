@@ -2,6 +2,8 @@
 import { useEffect, useState, Suspense } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase";
+import { invalidate } from "@/lib/cache";
+import { checkProAccess, type Confirmation } from "@/lib/proConfirmation";
 import { useSearchParams } from "next/navigation";
 
 const UNLOCKED = [
@@ -35,44 +37,80 @@ function SuccessContent() {
   const searchParams = useSearchParams();
   const sessionId = searchParams.get("session_id");
 
-  // Pro is granted by the Stripe webhook, which is signature verified.
-  // The browser must never write is_pro; anyone could call that themselves.
-  // We only poll until the webhook has landed, so the UI stays honest.
-  const [ready, setReady] = useState(false);
-  const [slow, setSlow] = useState(false);
-  const [name, setName] = useState("");
+  return <AccessStatus key={sessionId} hasCheckout={Boolean(sessionId)} />;
+}
+
+function AccessStatus({ hasCheckout }: { hasCheckout: boolean }) {
+  const [state, setState] = useState<Confirmation | "checking">("checking");
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (!sessionId) return;
-    let cancelled = false;
-    let tries = 0;
+    if (!hasCheckout) return;
+    let stopped = false;
+    let retry: ReturnType<typeof setTimeout>;
+    const deadline = setTimeout(() => {
+      stopped = true;
+      clearTimeout(retry);
+      setState("pending");
+    }, 15000);
 
-    const check = async () => {
-      const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-      const { data: profile } = await supabase
-        .from("profiles").select("is_pro, full_name").eq("id", user.id).single();
-      if (cancelled) return;
-      if (profile?.full_name) setName(String(profile.full_name).split(" ")[0]);
-      if (profile?.is_pro) { setReady(true); return; }
-      if (++tries < 10) setTimeout(check, 1500);
-      else { setReady(true); setSlow(true); }
+    async function check() {
+      const result = await checkProAccess(createClient());
+      if (stopped) return;
+      if (result === "pending") {
+        retry = setTimeout(check, 1500);
+        return;
+      }
+      clearTimeout(deadline);
+      if (result === "active") invalidate("profile");
+      setState(result);
+    }
+
+    void check();
+    return () => {
+      stopped = true;
+      clearTimeout(retry);
+      clearTimeout(deadline);
     };
-    check();
-    return () => { cancelled = true; };
-  }, [sessionId]);
+  }, [attempt, hasCheckout]);
 
-  if (!ready) {
+  if (!hasCheckout || state === "pending" || state === "signed-out") {
+    const signedOut = state === "signed-out";
+    return (
+      <main className="min-h-screen bg-brand-50 flex items-center justify-center px-4">
+        <div className="max-w-md rounded-2xl border border-ink-200 bg-white p-6 space-y-4">
+          <h1 role="status" className="font-display text-2xl font-bold text-ink-900">
+            {!hasCheckout ? "No checkout details" : signedOut ? "Sign in to check Pro access" : "Pro access is still unconfirmed"}
+          </h1>
+          <p className="text-sm text-ink-600">
+            {signedOut ? "Sign in with the account you used at checkout."
+              : "If you just paid, check your receipt and give the payment a few minutes. Avoid paying again while you wait."}
+          </p>
+          {hasCheckout && !signedOut && (
+            <button className="block rounded-xl bg-brand-600 px-5 py-3 font-medium text-white"
+              onClick={() => { setState("checking"); setAttempt(value => value + 1); }}>
+              Check again
+            </button>
+          )}
+          <div className="flex flex-wrap gap-4 text-sm font-medium text-brand-700">
+            <Link href={signedOut ? "/login" : "/dashboard"}>{signedOut ? "Sign in" : "Go to dashboard"}</Link>
+            <a href="mailto:magangaothniel@gmail.com">Contact support</a>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  if (state === "checking") {
     return (
       <main className="min-h-screen bg-brand-50 flex items-center justify-center px-4">
         <div className="text-center max-w-sm">
           <div className="w-10 h-10 mx-auto mb-6 rounded-full border-3 border-brand-200 border-t-brand-600 animate-spin" />
           <h1 className="font-display text-xl font-bold text-ink-900 mb-2">
-            Activating your subscription
+            Checking Pro access
           </h1>
           <p className="text-ink-600 text-sm leading-relaxed">
-            Stripe is confirming your payment. This usually takes a few seconds.
+            We’re checking your account. This usually takes a few seconds.
           </p>
         </div>
       </main>
@@ -88,11 +126,10 @@ function SuccessContent() {
             Pro active
           </div>
           <h1 className="font-display text-3xl md:text-4xl font-bold text-ink-900 tracking-tight mb-3">
-            {name ? `You are on Pro, ${name}` : "You are on Pro"}
+            You are on Pro
           </h1>
           <p className="text-ink-600 leading-relaxed max-w-md mx-auto">
-            Thank you for backing an app built by a student. Here is what just
-            unlocked.
+            Here’s what you can do with your Pro account.
           </p>
         </div>
 
@@ -125,17 +162,6 @@ function SuccessContent() {
           </Link>
         </div>
 
-        {slow && (
-          <div className="bg-white border border-ink-200 rounded-xl p-5 mb-6">
-            <p className="text-sm text-ink-600 leading-relaxed">
-              Your payment went through but the confirmation is taking longer
-              than usual. Refresh in a minute. If Pro is still not showing,
-              email magangaothniel@gmail.com and it will be sorted out the same
-              day.
-            </p>
-          </div>
-        )}
-
         <div className="bg-white border border-ink-200 rounded-xl p-5">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-600 mb-3">
             Your Pro access
@@ -151,7 +177,7 @@ function SuccessContent() {
             <Link href="/settings" className="text-brand-600 font-medium hover:text-brand-700">
               Settings
             </Link>
-            . Your receipt is in your email. Questions go to{" "}
+            . Questions go to{" "}
             <a href="mailto:magangaothniel@gmail.com" className="text-brand-600 font-medium hover:text-brand-700">
               magangaothniel@gmail.com
             </a>
