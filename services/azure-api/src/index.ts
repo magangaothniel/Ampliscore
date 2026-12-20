@@ -4,7 +4,7 @@ import "./telemetry";
 import express, { type Request, type Response } from "express";
 import cors from "cors";
 import multer from "multer";
-import crypto from "node:crypto";
+import { archiveSyllabus } from "./syllabusArchive";
 import { BlobServiceClient } from "@azure/storage-blob";
 import DocumentIntelligence, {
   getLongRunningPoller,
@@ -111,14 +111,7 @@ app.post(
         }
         reserved = status === "ok";
       }
-      const safeName = req.file.originalname.replace(/[^a-zA-Z0-9._-]/g, "_");
-      const blobPath = `${userId}/${Date.now()}-${crypto.randomBytes(4).toString("hex")}-${safeName}`;
-
-      // 1. Archive syllabus in private Azure Blob Storage
-      const blockBlob = containerClient.getBlockBlobClient(blobPath);
-      await blockBlob.uploadData(req.file.buffer, {
-        blobHTTPHeaders: { blobContentType: req.file.mimetype },
-      });
+      await archiveSyllabus(containerClient, userId, req.file.buffer, req.file.mimetype);
 
       // 2. Extract layout + grading tables as Markdown via Document Intelligence (S0)
       const initialResponse = await docIntel
@@ -185,7 +178,6 @@ app.post(
       }
       res.json({
         ok: true,
-        blobPath,
         stats: {
           pages: body.analyzeResult?.pages?.length ?? 0,
           tables: body.analyzeResult?.tables?.length ?? 0,

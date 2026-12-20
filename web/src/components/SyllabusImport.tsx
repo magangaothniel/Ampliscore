@@ -274,7 +274,10 @@ export default function SyllabusImport(props: Props) {
               <span className={heading}>Drop your syllabus here or choose a file</span>
               <span>PDF, PNG, JPEG or WebP · Up to 15 MB</span>
             </button>
-            <p className="mt-3 text-xs text-ink-600">Your file is stored privately in Azure and analyzed by Azure AI. Review the results before adding the course.</p>
+            <p className="mt-3 text-xs text-ink-600">Choosing a file starts the upload. Azure stores it privately and uses AI to read it.
+              The file may remain stored even if you cancel or the scan fails.{" "}
+              <Link href="/privacy" target="_blank" rel="noopener noreferrer" className="underline">Privacy policy</Link>
+            </p>
           </>
         )}
         {error && (!draft || courseId) && <p role="alert" className="mt-3 break-words text-red-700">{error}</p>}

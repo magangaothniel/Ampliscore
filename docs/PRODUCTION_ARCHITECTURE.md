@@ -32,3 +32,14 @@ flowchart LR
 ```
 
 The website and iOS app use their signed-in user's database access for ordinary course operations. The web server checks subscription access and prediction usage. Queue messages contain a user ID and digest date. The catalog job reads an approved data feed separately from syllabus uploads. Shared setup links contain a snapshot of course details, categories and exam dates. Revocation stops future access to the snapshot. Existing copies belong to the recipient.
+
+## Syllabus retention review
+
+The parser stores a private copy before extraction. An unreadable file, a failed AI response or an abandoned review can still leave a copy. The parser reads the in-memory upload. Saved courses and shared snapshots do not require the blob. The next API deployment uses an account prefix and random identifier without the original filename. Old names remain unchanged.
+
+The web account deletion handler removes Supabase data and avatars. It does not schedule Azure removal. The privacy policy promises deletion within 30 days after account closure, subject to legal exceptions. The repository alone cannot confirm compliance.
+
+1. Run `bash scripts/azure/review-syllabus-retention.sh` with read access. It prints configuration only. Treat a missing policy, permission failure or empty result as unresolved.
+2. Confirm public access is disabled. Check enabled lifecycle rules for block blobs under `syllabi/`, including legacy names. Check exclusions, versions, snapshots, soft delete and recovery settings. Allow time for asynchronous cleanup. A rule based on upload age alone does not establish deletion within 30 days after closure.
+3. In staging, use fictional files for a completed import, failed scan and abandoned review. Verify the full retention timeline for each when the test account closes. Verify saved course data still works independently of the archived file. Record elapsed times without student details or object paths.
+4. If coverage is missing, obtain approval for an expiration policy or an account-closure cleanup process and verify it in staging before rollout. Do not apply account-wide policies to unrelated containers. Review the public notice and any notification obligations before changing retention terms.

@@ -1,7 +1,7 @@
 # Activation checklist
 
 - [x] Verify hosted signup, five fictional syllabus previews, four saved courses after refresh, the four-course upgrade prompt and a first score on the approved QA account.
-- [ ] Before recording the demo, verify NEXT_PUBLIC_AZURE_API_URL points to https://ca-ampliscore-api.delightfulmoss-f563e496.centralus.azurecontainerapps.io on Vercel and review blob retention and privacy.
+- [ ] Before recording the demo, verify NEXT_PUBLIC_AZURE_API_URL points to https://ca-ampliscore-api.delightfulmoss-f563e496.centralus.azurecontainerapps.io on Vercel and follow the [syllabus retention review](PRODUCTION_ARCHITECTURE.md#syllabus-retention-review). Run bash scripts/azure/review-syllabus-retention.sh with read access. Verify the 30-day account closure commitment for originals, versions and recoverable copies. Deploy the API filename change after staging.
 
 - [ ] Apply web/src/lib/migrations/2026-12-20-setups.sql in staging first. Test two accounts, including a full free account and revoked link. Then apply to production and enable NEXT_PUBLIC_SHARE_SETUPS=true on Vercel.
 

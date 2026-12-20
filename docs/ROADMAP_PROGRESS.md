@@ -22,6 +22,10 @@
 
 - First-course onboarding and plan access changes shipped in c089836. A simulated failed starting GPA update exposed an incorrect cumulative GPA on the deployed dashboard. The fix requires a confirmed profile update before showing a new GPA and refreshes the cached profile after saves.
 
+- Verified 1a73a9a on the deployed frontend at phone and desktop widths with simulated services. A failed starting GPA save retained the inputs. The retry persisted a 3.25 cumulative GPA across both views.
+
+- Added a read-only Azure retention review script, pre-upload storage notice and opaque filenames for the next API deployment. Existing files remain unchanged. Live retention settings still need owner verification.
+
 ## Next
 
-Verify the deployed starting GPA retry with fictional data. Review retention and prepare staging for setup sharing, access and billing using HUMAN_ACTION_ITEMS.md. Mobile work is paused.
+Confirm the Azure retention configuration and prepare staging for setup sharing, access and billing using HUMAN_ACTION_ITEMS.md. Mobile work is paused.
