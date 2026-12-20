@@ -304,7 +304,7 @@ export default function DashboardScreen({ navigation }: any) {
 
       {/* Pro upsell if not pro */}
       {!profile?.is_pro && (
-        <TouchableOpacity style={styles.proBanner}>
+        <TouchableOpacity style={styles.proBanner} onPress={() => setShowUpsell(true)}>
           <Text style={styles.proTitle}>✦ Upgrade to Pro</Text>
           <Text style={styles.proSub}>AI grade predictor, unlimited courses & more · $4.99/mo</Text>
         </TouchableOpacity>
@@ -319,7 +319,12 @@ export default function DashboardScreen({ navigation }: any) {
       onDone={() => { setShowGpaPrompt(false); fetchData(true) }}
     />
     <NotificationPrimer visible={showPushPrimer} onDone={() => setShowPushPrimer(false)} />
-    <ProUpsellModal visible={showUpsell} reason="intro" onClose={() => setShowUpsell(false)} />
+    <ProUpsellModal
+      visible={showUpsell}
+      reason="intro"
+      onClose={() => setShowUpsell(false)}
+      onPurchased={() => fetchData(true)}
+    />
     </>
   )
 }
