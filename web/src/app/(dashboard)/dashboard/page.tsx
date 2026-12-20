@@ -325,6 +325,7 @@ export default function DashboardPage() {
 
         <InitialGpaPrompt
           open={showGpaPrompt}
+          profileId={profile?.id}
           onDone={(saved) => {
             setShowGpaPrompt(false);
             // Mirror locally so the GPA card updates immediately. The prompt

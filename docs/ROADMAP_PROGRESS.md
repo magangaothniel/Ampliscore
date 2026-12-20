@@ -18,6 +18,10 @@
 
 - a9046bd verified on ampliscore.app with the new GPA-first message and interactive example markup. iOS code adds opt-in Face ID, Apple signup, server-confirmed purchases, and editable syllabus imports. Two mobile tests, nine web tests and both TypeScript checks passed. Offline PostgreSQL verified atomic save, duplicate retry, rollback and isolation. See PRODUCTION_ARCHITECTURE.md.
 
+- Password recovery shipped in d323a7a. Hosted acceptance verified all 16 preview rows across five fictional syllabi. Four courses retained 12 assignments and 11 weights after reload. The fifth syllabus was preview-only. A quiz score of 9.5/10 yielded 95% in the course and 4.00 on the dashboard and planner.
+
+- First-course onboarding and plan access changes shipped in c089836. A simulated failed starting GPA update exposed an incorrect cumulative GPA on the deployed dashboard. The fix requires a confirmed profile update before showing a new GPA and refreshes the cached profile after saves.
+
 ## Next
 
-Stage the migrations and provider configuration in HUMAN_ACTION_ITEMS.md. Test iOS on a physical device and hosted web signup before the demo. No live migrations, new resource deployments or billing changes were performed.
+Verify the deployed starting GPA retry with fictional data. Review retention and prepare staging for setup sharing, access and billing using HUMAN_ACTION_ITEMS.md. Mobile work is paused.

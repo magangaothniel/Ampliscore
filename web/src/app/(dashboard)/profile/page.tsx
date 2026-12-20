@@ -3,6 +3,8 @@ import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase";
 import DeleteAccountModal from "@/components/DeleteAccountModal";
+import { invalidate } from "@/lib/cache";
+import { saveStartingGpa } from "@/lib/startingGpa";
 import Avatar from "@/components/Avatar";
 import { AVATAR_COLORS, avatarColor } from "@/lib/avatar";
 import { isValidPriorGpa, isValidPriorCredits } from "@/lib/gpa";
@@ -100,23 +102,26 @@ export default function ProfilePage() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!priorOk || saving) return;
     setSaving(true);
     setSuccessMsg(""); setErrorMsg("");
-    const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    const { error } = await supabase.from("profiles").update({
-      full_name: form.full_name,
-      university: form.university,
-      major: form.major,
-      year_of_study: form.year_of_study ? parseInt(form.year_of_study) : null,
-      // Both or neither: a GPA with no credit count can't be weighted, so a
-      // half-filled pair is stored as absent rather than silently ignored.
-      prior_gpa: priorPairValid ? Number(form.prior_gpa) : null,
-      prior_credits: priorPairValid ? Number(form.prior_credits) : null,
-    }).eq("id", user!.id);
-    if (error) setErrorMsg("Failed to save. Please try again.");
-    else setSuccessMsg("Profile updated successfully!");
-    setSaving(false);
+    try {
+      const prior = priorPairValid
+        ? { prior_gpa: Number(form.prior_gpa), prior_credits: Number(form.prior_credits) }
+        : null;
+      await saveStartingGpa(createClient(), profile.id, prior, {
+        full_name: form.full_name,
+        university: form.university,
+        major: form.major,
+        year_of_study: form.year_of_study ? parseInt(form.year_of_study) : null,
+      });
+      invalidate("profile:" + profile.id);
+      setSuccessMsg("Profile updated successfully!");
+    } catch {
+      setErrorMsg("Failed to save. Please try again.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handlePasswordChange = async (e: React.FormEvent) => {
