@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase";
+import { passesEnabled, referralProgress } from "@/lib/planAccess";
 import { invalidate } from "@/lib/cache";
 import { TERMS, defaultYearFor, yearsForTerm, type Term } from "@/lib/terms";
 
@@ -13,6 +14,8 @@ type Props = {
   slotsLeft: number;
   freeLimit: number;
   referralCode?: string;
+  referralCount?: number;
+  isPro: boolean;
   onClose: () => void;
   onImported: () => Promise<void>;
 };
@@ -216,7 +219,7 @@ export default function SyllabusImport(props: Props) {
         <button type="button" aria-label="Close import" disabled={saving} onClick={props.onClose}><span className="px-2 text-xl">×</span></button>
       </header>
       <div className="p-5">
-        {process.env.NEXT_PUBLIC_PASSES === "true" && !draft && !quotaUsed && <p className="mb-3">Free accounts include one successful scan. Reviewing a result uses the scan even if you don’t save.</p>}
+        {passesEnabled && !props.isPro && props.slotsLeft > 0 && !draft && !quotaUsed && <p className="mb-3">Your free scan is used when processing succeeds, even if you close this window or don’t save the course.</p>}
         {courseId && draft ? (
           <div className="space-y-4 text-center">
             <div className="mx-auto size-11 rounded-full bg-emerald-100 p-2 text-xl text-emerald-700">✓</div>
@@ -224,7 +227,7 @@ export default function SyllabusImport(props: Props) {
             <p>Grading categories · {draft.categories.length} &nbsp; Assignments · {count}</p>
             <Link className={primary} href={"/courses/" + courseId}>View course</Link>
             <div className="rounded-xl bg-purple-50 p-4">
-              <p className="mb-2 font-semibold text-purple-900">Invite 3 friends, unlock Pro{process.env.NEXT_PUBLIC_PASSES === "true" && " for one month"}</p>
+              <p className="mb-2 font-semibold text-purple-900">{referralProgress(props.referralCount).message}</p>
               {referral ? <button className="font-semibold text-purple-700" onClick={async () => {
                 try {
                   await navigator.clipboard.writeText(referral);

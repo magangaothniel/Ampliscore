@@ -323,6 +323,8 @@ export default function CoursesPage() {
         <SyllabusImport
           userId={userId}
           referralCode={profile?.referral_code}
+          referralCount={profile?.referral_count}
+          isPro={Boolean(profile?.is_pro)}
           semester={form.semester}
           year={Number(form.year)}
           slotsLeft={slotsLeft}

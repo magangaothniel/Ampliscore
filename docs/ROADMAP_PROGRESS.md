@@ -30,6 +30,8 @@
 
 - Checkout confirmation now waits for verified Pro access. Simulated browser checks covered a missing checkout ID, signed-out visitor, delayed grant and successful retry. Stripe test-mode checkout and webhook tests remain outstanding.
 
+- The pending free-scan migration rejects expired reservations without charging the allowance. Offline PostgreSQL verified retry, account separation, the successful scan cap, four-month pass grants, payment replay, referral expiry and subscription preservation. Repeat with `NODE_PATH="$prefix/node_modules" node web/tests/sql/check-access.cjs` using the same temporary PGlite installation as sharing. The cron stub verifies registration only. The local phone preview with passes enabled verified referral progress, manual copy fallback and Free versus Pro messaging.
+
 ## Next
 
 Confirm the Azure retention configuration and stage setup sharing, access and billing using HUMAN_ACTION_ITEMS.md. Mobile work is paused.

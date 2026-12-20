@@ -147,6 +147,7 @@ export default function DashboardPage() {
             </div>
             {importing && (
               <SyllabusImport userId={profile.id} referralCode={profile.referral_code}
+                referralCount={profile.referral_count} isPro={Boolean(profile.is_pro)}
                 semester={currentTerm()} year={defaultYearFor(currentTerm())}
                 slotsLeft={profile.is_pro ? 99 : FREE_LIMIT} freeLimit={FREE_LIMIT}
                 onImported={async () => setImported(true)}

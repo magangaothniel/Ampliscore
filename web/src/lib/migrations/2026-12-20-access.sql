@@ -21,9 +21,13 @@ begin
   select * into row_data from public.syllabus_usage where owner_id=uid for update;
   if row_data.used then return 'upgrade'; end if;
   if action='reserve' then
-    if row_data.reserved_until>now() then return 'busy'; end if;
-    update public.syllabus_usage set reservation=ticket,reserved_until=now()+interval '5 minutes' where owner_id=uid;
+    if row_data.reserved_until>clock_timestamp() then return 'busy'; end if;
+    update public.syllabus_usage set reservation=ticket,reserved_until=clock_timestamp()+interval '5 minutes' where owner_id=uid;
   elsif action in ('release','commit') and row_data.reservation=ticket then
+    -- A delayed parser may release its lease but must not spend an expired one.
+    if action='commit' and (row_data.reserved_until is null or row_data.reserved_until<=clock_timestamp()) then
+      return 'busy';
+    end if;
     update public.syllabus_usage set reservation=null,reserved_until=null,used=(action='commit') where owner_id=uid;
   else return 'busy';
   end if;

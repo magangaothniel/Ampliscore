@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase";
 import DeleteAccountModal from "@/components/DeleteAccountModal";
+import { passesEnabled, referralProgress } from "@/lib/planAccess";
 import { invalidate } from "@/lib/cache";
 import { saveStartingGpa } from "@/lib/startingGpa";
 import Avatar from "@/components/Avatar";
@@ -11,9 +12,13 @@ import { isValidPriorGpa, isValidPriorCredits } from "@/lib/gpa";
 
 export default function ProfilePage() {
   const [referralCopied, setReferralCopied] = useState(false);
+  const [manualCopy, setManualCopy] = useState(false);
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [profile, setProfile] = useState<any>(null);
+  const referred = profile?.referral_count ?? 0;
+  const { remaining, message } = referralProgress(referred);
+  const referralUrl = "https://ampliscore.app/register?ref=" + encodeURIComponent(profile?.referral_code ?? "");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
@@ -295,7 +300,7 @@ export default function ProfilePage() {
       <div className="bg-white rounded-xl border border-ink-200 shadow-card p-6">
         <h2 className="font-display text-lg font-bold text-ink-900 mb-1">Refer a friend</h2>
         <p className="text-sm text-ink-600 mb-5">
-          Three friends sign up, you get Pro free{process.env.NEXT_PUBLIC_PASSES === "true" && " for one month, once per account"}. They get a free account either way.
+          {message} {passesEnabled && "Each account can earn this reward once."} Your friends can sign up for free.
         </p>
 
         <div className="mb-5">
@@ -304,17 +309,21 @@ export default function ProfilePage() {
           </div>
           <div className="flex items-stretch gap-2">
             <div className="flex-1 min-w-0 bg-brand-50 border border-ink-200 rounded-lg px-3 flex items-center">
-              <span className="text-sm text-ink-900 truncate font-mono">
-                ampliscore.app/register?ref={profile?.referral_code || "..."}
-              </span>
+              <input aria-label="Your referral link" readOnly value={profile?.referral_code ? referralUrl : ""}
+                onFocus={event => event.target.select()}
+                className="w-full bg-transparent text-sm text-ink-900 font-mono" />
             </div>
             <button
-              onClick={() => {
-                navigator.clipboard.writeText(
-                  `https://ampliscore.app/register?ref=${profile?.referral_code}`
-                );
-                setReferralCopied(true);
-                setTimeout(() => setReferralCopied(false), 2000);
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(referralUrl);
+                  setManualCopy(false);
+                  setReferralCopied(true);
+                  setTimeout(() => setReferralCopied(false), 2000);
+                } catch {
+                  setReferralCopied(false);
+                  setManualCopy(true);
+                }
               }}
               disabled={!profile?.referral_code}
               className={`h-10 px-4 rounded-lg text-sm font-medium transition-colors flex-shrink-0 ${
@@ -328,32 +337,28 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        {(() => {
-          const referred = profile?.referral_count || 0;
-          const left = Math.max(0, 3 - referred);
-          return (
-            <div>
-              <div className="flex items-baseline justify-between mb-2">
-                <span className="text-sm text-ink-600">
-                  {referred} of 3 friends signed up
-                </span>
-                <span className="text-sm font-medium text-ink-900">
-                  {left === 0 ? "Reward earned" : `${left} to go`}
-                </span>
-              </div>
-              <div className="flex gap-1.5">
-                {[0, 1, 2].map((i) => (
-                  <div
-                    key={i}
-                    className={`h-2 flex-1 rounded-full ${
-                      i < referred ? "bg-brand-600" : "bg-ink-100"
-                    }`}
-                  />
-                ))}
-              </div>
-            </div>
-          );
-        })()}
+        {manualCopy && <p role="status" className="mb-3 text-sm text-ink-600">Select the link above and copy it manually.</p>}
+        <div>
+          <div className="flex items-baseline justify-between mb-2">
+            <span className="text-sm text-ink-600">
+              {remaining ? `${referred} of 3 friends signed up` : `${referred} friends signed up`}
+            </span>
+            <span className="text-sm font-medium text-ink-900">
+              {remaining === 0 ? "Goal reached" : `${remaining} to go`}
+            </span>
+          </div>
+          <div className="flex gap-1.5">
+            {[0, 1, 2].map((i) => (
+              <div
+                key={i}
+                className={`h-2 flex-1 rounded-full ${
+                  i < referred ? "bg-brand-600" : "bg-ink-100"
+                }`}
+              />
+            ))}
+          </div>
+        </div>
+
       </div>
 
       {/* Account deletion */}
