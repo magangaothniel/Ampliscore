@@ -4,6 +4,7 @@ import { TERMS, currentTerm, defaultYearFor, yearsForTerm, formatTerm, type Term
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { PLANS } from "@/lib/constants";
 import { createClient } from "@/lib/supabase";
 import ScheduleImport from "@/components/ScheduleImport";
 import SyllabusImport, { ImportButton } from "@/components/SyllabusImport";
@@ -31,7 +32,7 @@ function Logo() {
 }
 
 const COLORS = ["#7C3AED","#10B981","#3B82F6","#F59E0B","#EF4444","#EC4899","#8B5CF6","#14B8A6"];
-const FREE_LIMIT = 4;
+const FREE_LIMIT = PLANS.FREE.maxCourses;
 
 export default function CoursesPage() {
   const router = useRouter();
@@ -71,7 +72,7 @@ export default function CoursesPage() {
       const cas = (aData || []).filter((a: any) => a.course_id === course.id && a.completed);
       if (!cats.length || !cas.length) return { ...course, live_grade: null };
       const g = courseGrade(cats, cas);
-      return { ...course, live_grade: g > 0 ? g : null };
+      return { ...course, live_grade: g };
     });
     setCourses(enriched);
     setLoading(false);
@@ -239,7 +240,7 @@ export default function CoursesPage() {
                       <div className="text-sm text-ink-900">{course.credits} cr</div>
                     </div>
                     <div className="text-right">
-                      {grade > 0 ? (
+                      {course.live_grade !== null || grade > 0 ? (
                         <>
                           <div className={`font-display text-3xl font-bold tnum ${grade >= 70 ? "text-good" : grade >= 60 ? "text-warn" : "text-bad"}`}>{grade}%</div>
                           <div className="text-xs text-ink-400">{getLetterGrade(grade)}</div>

@@ -45,18 +45,17 @@ export default function LandingPage() {
       <section className="max-w-6xl mx-auto px-6 pt-16 md:pt-24 pb-20 grid md:grid-cols-2 gap-12 md:gap-16 items-center">
         <div>
           <h1 className="font-display text-4xl md:text-5xl font-bold text-ink-900 leading-[1.1] tracking-tight mb-5">
-            Your GPA,
+            Upload your syllabus.
             <br />
-            <span className="text-brand-600">live all semester</span>
+            <span className="text-brand-600">Know where you stand.</span>
           </h1>
           <p className="text-lg text-ink-600 leading-relaxed mb-8 max-w-md">
-            You know your GPA in August, then you&apos;re blind until final grades post.
-            Ampliscore shows it move in real time — enter one test score and watch
-            your GPA update.
+            Turn a PDF or photo into a course with grading weights and deadlines.
+            Review the details, then enter scores to see your grade and GPA update.
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <Link href="/register" className="bg-brand-600 text-white px-6 py-3 rounded-lg font-medium text-sm hover:bg-brand-700 transition-colors">
-              Start tracking for free
+              Sign up to import for free
             </Link>
             <Link href="/login" className="text-ink-900 bg-white border border-ink-200 px-6 py-3 rounded-lg font-medium text-sm hover:bg-brand-50 transition-colors">
               Log in
@@ -121,8 +120,8 @@ export default function LandingPage() {
               desc: "A course slipping toward failing shows up on your dashboard and in a Monday email.",
             },
             {
-              title: "Final grade prediction",
-              desc: "See the grade each class is heading toward, based on the assignments you have already turned in.",
+              title: "Syllabus import",
+              desc: "Check the categories, weights and due dates pulled from your syllabus before saving your course.",
             },
             {
               title: "Plans your GPA",
@@ -183,7 +182,7 @@ export default function LandingPage() {
         <div className="bg-white border border-ink-200 rounded-xl p-8 md:p-10 text-center shadow-card">
           <h2 className="font-display text-2xl font-bold text-ink-900 mb-3">Join the beta</h2>
           <p className="text-ink-600 mb-7 max-w-md mx-auto leading-relaxed">
-            Test everything on web and mobile before launch and keep Pro access for free.
+            Try new web features and tell us what would make tracking your grades easier.
           </p>
           <a
             href="https://ampliscore.app/beta.html"

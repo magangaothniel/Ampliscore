@@ -1,16 +1,24 @@
 "use client";
 import { useEffect, useState } from "react";
+import { PLANS } from "@/lib/constants";
 import { createClient } from "@/lib/supabase";
 import { cached, invalidate } from "@/lib/cache";
 import { getLetterGrade, getGradeColor } from "@/lib/utils";
 import Link from "next/link";
 import { evaluateAchievements, touchWeeklyStreak, type Badge } from "@/lib/achievements";
 import BadgeShelf from "@/components/BadgeShelf";
+import SyllabusImport, { ImportButton } from "@/components/SyllabusImport";
+import { useRouter } from "next/navigation";
 import InitialGpaPrompt from "@/components/InitialGpaPrompt";
 import { semesterGpa, cumulativeGpa, formatGpa, courseGrade } from "@/lib/gpa";
-import { isCurrentTerm, currentTermLabel } from "@/lib/terms";
+import { currentTerm, defaultYearFor, isCurrentTerm, currentTermLabel } from "@/lib/terms";
+
+const FREE_LIMIT = PLANS.FREE.maxCourses;
 
 export default function DashboardPage() {
+  const router = useRouter();
+  const [importing, setImporting] = useState(false);
+  const [imported, setImported] = useState(false);
   const [profile, setProfile] = useState<any>(null);
   const [courses, setCourses] = useState<any[]>([]);
   const [assignments, setAssignments] = useState<any[]>([]);
@@ -49,12 +57,12 @@ export default function DashboardPage() {
       const updatedCourses = (coursesData || []).map((course: any) => {
         const cats = (catData || []).filter((c: any) => c.course_id === course.id);
         const courseAssigns = (assignData || []).filter((a: any) => a.course_id === course.id && a.completed);
-        return { ...course, current_grade: courseGrade(cats, courseAssigns) };
+        return { ...course, hasGrades: courseAssigns.length > 0, current_grade: courseGrade(cats, courseAssigns) };
       });
       setProfile({ ...profileData, email: user.email });
 
       // Skipping counts as answering, so this only ever appears once.
-      if (profileData && !profileData.gpa_prompt_seen) setShowGpaPrompt(true);
+      if (coursesData?.length && profileData && !profileData.gpa_prompt_seen) setShowGpaPrompt(true);
       setCourses(updatedCourses);
       setLoading(false);
     };
@@ -127,8 +135,29 @@ export default function DashboardPage() {
       
 
       <div className="max-w-5xl mx-auto px-4 md:px-6 py-6 md:py-8">
+        {courses.length === 0 && profile?.id && (
+          <section className="mb-6 rounded-2xl border border-brand-200 bg-white p-6 shadow-card">
+            <h2 className="font-display text-2xl font-bold text-ink-900">Set up your first course</h2>
+            <p className="mt-2 max-w-xl text-ink-600">Upload a syllabus, check the grading weights and deadlines, then save your course. You can add scores as you get them.</p>
+            <div className="mt-5 flex flex-wrap items-center gap-4">
+              <ImportButton onClick={() => setImporting(true)} />
+              <Link className="text-sm font-medium text-brand-600 hover:underline" href="/courses">Add a course manually</Link>
+            </div>
+            {importing && (
+              <SyllabusImport userId={profile.id} referralCode={profile.referral_code}
+                semester={currentTerm()} year={defaultYearFor(currentTerm())}
+                slotsLeft={profile.is_pro ? 99 : FREE_LIMIT} freeLimit={FREE_LIMIT}
+                onImported={async () => setImported(true)}
+                onClose={() => {
+                  setImporting(false);
+                  if (imported) router.push("/courses");
+                }}
+              />
+            )}
+          </section>
+        )}
         {/* Pro upgrade banner */}
-        {!profile?.is_pro && (
+        {courses.length > 0 && !profile?.is_pro && (
           <Link href="/upgrade" className="block mb-6">
             <div className="bg-brand-800 rounded-xl p-4 flex items-center justify-between hover:bg-brand-900 transition-colors">
               <div>
@@ -151,7 +180,7 @@ export default function DashboardPage() {
 
         <div className="grid grid-cols-3 gap-3 md:gap-4 mb-6 md:mb-8">
           {(() => {
-            const atRisk = termCourses.filter((c: any) => (c.current_grade || 0) < 70 && (c.current_grade || 0) > 0).length;
+            const atRisk = termCourses.filter((c: any) => c.hasGrades && c.current_grade < 70).length;
             return [
               {
                 label: cumulative !== null ? "Cumulative GPA" : "Current GPA",
@@ -213,7 +242,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Pro feature teasers */}
-        {!profile?.is_pro && (
+        {courses.length > 0 && !profile?.is_pro && (
           <div className="grid grid-cols-3 gap-3 mb-6">
             {[
               { title: "AI grade prediction" },
@@ -253,7 +282,7 @@ export default function DashboardPage() {
             <div className="divide-y divide-ink-100">
               {termCourses.map((course: any) => {
                 const grade = course.current_grade || 0;
-                const hasGrade = grade > 0;
+                const hasGrade = course.hasGrades;
                 return (
                   <Link key={course.id} href={`/courses/${course.id}`} className="flex items-center justify-between px-4 md:px-6 py-4 hover:bg-brand-50 transition-colors">
                     <div className="flex items-center gap-3 min-w-0">

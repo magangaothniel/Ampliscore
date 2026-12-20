@@ -6,7 +6,7 @@
  * the one number this whole product exists to get right.
  */
 
-export type GradedCourse = { current_grade: number | null; credits: number | null }
+export type GradedCourse = { current_grade: number | null; credits: number | null; hasGrades?: boolean }
 
 /** Percentage to 4.0-scale points. */
 export function gradePoints(pct: number): number {
@@ -33,7 +33,7 @@ export type SemesterGpa = {
 
 /** Credit-weighted GPA for this semester's graded courses. */
 export function semesterGpa(courses: GradedCourse[]): SemesterGpa {
-  const graded = courses.filter(c => c.current_grade !== null && c.current_grade > 0)
+  const graded = courses.filter(c => c.current_grade !== null && (c.hasGrades ?? c.current_grade > 0))
   const credits = graded.reduce((s, c) => s + (c.credits || 3), 0)
   const qualityPoints = graded.reduce(
     (s, c) => s + gradePoints(c.current_grade as number) * (c.credits || 3),
@@ -43,6 +43,27 @@ export function semesterGpa(courses: GradedCourse[]): SemesterGpa {
     return { gpa: null, credits: 0, qualityPoints: 0 }
   }
   return { gpa: qualityPoints / credits, credits, qualityPoints }
+}
+
+/** Only an explicit slider choice overrides the recorded grading status. */
+export function projectedCourse(course: GradedCourse, override?: number): GradedCourse {
+  return override === undefined ? course : { ...course, current_grade: override, hasGrades: true }
+}
+
+/** Keep values above 4 so the planner can flag unreachable targets. */
+export function requiredPlannedGpa(
+  target: number,
+  semester: SemesterGpa,
+  plannedCredits: number,
+  prior: { gpa: number | null; credits: number | null }
+): number | null {
+  if (plannedCredits <= 0) return null
+  const priorCredits = prior.gpa !== null && prior.credits !== null && prior.credits > 0 ? prior.credits : 0
+  const points = semester.qualityPoints + (prior.gpa ?? 0) * priorCredits
+  const totalCredits = semester.credits + priorCredits + plannedCredits
+  const needed = (target * totalCredits - points) / plannedCredits
+  // Round the minimum up to a hundredth after removing floating point noise.
+  return Math.max(0, Math.ceil(Number((needed * 100).toFixed(8))) / 100)
 }
 
 /**
@@ -80,6 +101,18 @@ export type GradeAssignment = {
   completed: boolean
 }
 
+/** Use the same points calculation for the category card and the course total. */
+export function categoryGrade(rows: GradeAssignment[]): number | null {
+  let earned = 0
+  let possible = 0
+  for (const row of rows) {
+    if (!row.completed) continue
+    earned += row.grade ?? 0
+    possible += row.max_grade || 100
+  }
+  return possible > 0 ? (earned / possible) * 100 : null
+}
+
 /**
  * A course's current percentage, weighted by category.
  *
@@ -102,12 +135,9 @@ export function courseGrade(
   let totalWeight = 0
 
   for (const cat of categories) {
-    const rows = assignments.filter(a => a.category_id === cat.id && a.completed)
-    if (rows.length === 0) continue
-    const earned = rows.reduce((s, a) => s + (a.grade || 0), 0)
-    const possible = rows.reduce((s, a) => s + (a.max_grade || 100), 0)
-    if (possible > 0) {
-      weighted += (earned / possible) * 100 * cat.weight
+    const average = categoryGrade(assignments.filter(a => a.category_id === cat.id))
+    if (average !== null) {
+      weighted += average * cat.weight
       totalWeight += cat.weight
     }
   }

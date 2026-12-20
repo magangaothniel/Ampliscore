@@ -14,7 +14,7 @@ export default function PrivacyPage() {
         </div>
         <div className="bg-white rounded-2xl border border-purple-100 p-8 md:p-12">
           <h1 className="text-3xl font-bold text-ink-900 mb-2">Privacy Policy</h1>
-          <p className="text-sm text-ink-400 mb-8">Last updated: May 25, 2026</p>
+          <p className="text-sm text-ink-400 mb-8">Last updated: December 20, 2026</p>
 
           <div className="space-y-6 text-sm text-ink-600 leading-relaxed">
 
@@ -24,6 +24,7 @@ export default function PrivacyPage() {
               <ul className="list-disc pl-5 space-y-1">
                 <li><strong>Account information:</strong> name, email address, university</li>
                 <li><strong>Academic data:</strong> courses, grades, and GPA data you voluntarily enter</li>
+                <li><strong>Syllabus uploads</strong> include the file you choose and the course information it contains. Remove sensitive information before uploading.</li>
                 <li><strong>Profile information:</strong> profile photo, year of study</li>
                 <li><strong>Usage data:</strong> how you interact with the app</li>
                 <li><strong>Device information:</strong> browser type, operating system</li>
@@ -49,6 +50,7 @@ export default function PrivacyPage() {
                 <li><strong>Stripe:</strong> payment processing</li>
                 <li><strong>Resend:</strong> email delivery</li>
                 <li><strong>Vercel:</strong> hosting and infrastructure</li>
+                <li><strong>Microsoft Azure</strong> stores uploaded syllabi in private Blob Storage. Document Intelligence and Azure OpenAI extract course information, grading policies and due dates. The file is stored when you upload it, even if you leave the review without saving a course.</li>
                 <li><strong>Anthropic:</strong> AI grade predictions (Pro feature only)</li>
               </ul>
               <p className="mt-2">We never share your academic data with your university or any educational institution.</p>

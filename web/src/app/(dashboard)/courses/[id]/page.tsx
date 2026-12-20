@@ -7,7 +7,7 @@ import { invalidate } from "@/lib/cache";
 import { getLetterGrade, getGradeColor } from "@/lib/utils";
 import AIGradePredictor from "@/components/AIGradePredictor";
 import { persistCourseGrade } from "@/lib/achievements";
-import { courseGrade } from "@/lib/gpa";
+import { categoryGrade, courseGrade } from "@/lib/gpa";
 
 export default function CourseDetailPage() {
   // useParams gives string | string[] | undefined. Every use here is a single
@@ -21,6 +21,8 @@ export default function CourseDetailPage() {
   const [loading, setLoading] = useState(true);
   const [userId, setUserId] = useState("");
   const [isPro, setIsPro] = useState(false);
+  const [scoringId, setScoringId] = useState<string | null>(null);
+  const [scoreError, setScoreError] = useState("");
   const [showCatModal, setShowCatModal] = useState(false);
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [catForm, setCatForm] = useState({ name: "", weight: "" });
@@ -64,8 +66,14 @@ export default function CourseDetailPage() {
       supabase.from("grade_categories").select("*").eq("course_id", id),
       supabase.from("assignments").select("*").eq("course_id", id),
     ]);
-    await persistCourseGrade(supabase, id, courseGrade(catsRes.data ?? [], rowsRes.data ?? []));
+    if (catsRes.error || rowsRes.error) {
+      setOptimisticError("Your change was saved. Refresh the course to check the updated average.");
+    } else {
+      await persistCourseGrade(supabase, id, courseGrade(catsRes.data, rowsRes.data));
+    }
     invalidate("courses");
+    invalidate("categories");
+    invalidate("assignments");
   };
 
   const handleAddCategory = async (e: React.FormEvent) => {
@@ -183,6 +191,41 @@ export default function CourseDetailPage() {
     await persistCourseGrade(supabase, id, updatedGrade);
   };
 
+  const recordScore = async (event: React.FormEvent<HTMLFormElement>, assignmentId: string) => {
+    event.preventDefault();
+    if (saving) return;
+    const form = new FormData(event.currentTarget);
+    const grade = Number(form.get("score"));
+    const max_grade = Number(form.get("points"));
+    if (!Number.isFinite(grade) || grade < 0 || !Number.isFinite(max_grade) || max_grade <= 0) {
+      setScoreError("Check the score and points possible.");
+      return;
+    }
+    setSaving(true);
+    setScoreError("");
+    setOptimisticError("");
+    const supabase = createClient();
+    try {
+      const { data, error } = await supabase.from("assignments")
+        .update({ grade, max_grade, completed: true })
+        .eq("id", assignmentId).eq("user_id", userId).eq("course_id", id).eq("completed", false)
+        .select().single();
+      if (error || !data) {
+        setScoreError("Couldn’t save this score. Check your connection or refresh the course.");
+        return;
+      }
+      setAssignments(rows => rows.map(row => row.id === assignmentId ? data : row));
+      setScoringId(null);
+      invalidate("assignments");
+      invalidate("courses");
+      await recalcAndPersist();
+    } catch {
+      setOptimisticError("Couldn’t confirm the updated grade. Refresh the course to check before retrying.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleDeleteAssignment = async (assignId: string) => {
     const supabase = createClient();
     const previous = assignments;
@@ -283,9 +326,7 @@ export default function CourseDetailPage() {
               <div className="divide-y divide-ink-100">
                 {categories.map(cat => {
                   const catAssignments = assignments.filter(a => a.category_id === cat.id && a.completed);
-                  const avg = catAssignments.length > 0
-                    ? catAssignments.reduce((sum, a) => sum + (a.grade / a.max_grade) * 100, 0) / catAssignments.length
-                    : null;
+                  const avg = categoryGrade(catAssignments);
                   return (
                     <div key={cat.id} className="flex items-center justify-between px-5 py-3">
                       <div>
@@ -295,7 +336,7 @@ export default function CourseDetailPage() {
                       <div className="flex items-center gap-2">
                         <div className="text-right">
                           {avg !== null ? (
-                            <div className={`text-sm font-medium ${getGradeColor(avg)}`}>{Math.round(avg)}%</div>
+                            <div className={`text-sm font-medium ${getGradeColor(avg)}`}>{Math.round(avg * 10) / 10}%</div>
                           ) : (
                             <div className="text-xs text-ink-400">No grades</div>
                           )}
@@ -331,7 +372,7 @@ export default function CourseDetailPage() {
                 </button>
               </div>
               <p className="px-5 pt-3 text-xs text-ink-400">
-                Not counted in your grade yet. Shows on your calendar.
+                Record a score to count it toward your grade. Dated work also appears on your calendar.
               </p>
               <div className="divide-y divide-ink-100 max-h-64 overflow-y-auto">
                 {assignments
@@ -341,23 +382,34 @@ export default function CourseDetailPage() {
                     const cat = categories.find((c: any) => c.id === a.category_id);
                     const due = a.due_date ? new Date(a.due_date) : null;
                     return (
-                      <div key={a.id} className="flex items-center justify-between px-5 py-3">
-                        <div className="min-w-0">
-                          <div className="text-sm font-medium text-ink-900 flex items-center gap-2">
-                            <span className="truncate">{a.name}</span>
-                            {a.is_exam && <span className="text-[10px] font-semibold uppercase tracking-wide text-brand-600 bg-brand-50 px-1.5 py-0.5 rounded flex-shrink-0">Exam</span>}
-                          </div>
-                          <div className="text-xs text-ink-400">
+                      <div key={a.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-sm font-medium text-ink-900">{a.name}{a.is_exam && " · Exam"}</div>
+                          <div className="text-xs text-ink-600">
                             {cat?.name || "Uncategorised"}
-                            {due ? " \u00B7 due " + due.toLocaleDateString(undefined, { month: "short", day: "numeric" }) : ""}
+                            {due && " · due " + due.toLocaleDateString(undefined, { month: "short", day: "numeric" })}
                           </div>
                         </div>
-                        <button
-                          onClick={() => handleDeleteAssignment(a.id)}
-                          className="text-ink-400 hover:text-bad transition-colors flex-shrink-0"
-                        >
-                          ×
-                        </button>
+                        {scoringId === a.id ? (
+                          <form className="grid w-full grid-cols-2 gap-2 text-sm" onSubmit={e => recordScore(e, a.id)}>
+                            <label>Score
+                              <input name="score" type="number" min="0" step="any" required autoFocus className="block w-full rounded-lg border border-ink-200 p-2" />
+                            </label>
+                            <label>Out of
+                              <input name="points" type="number" min="0.01" step="any" required defaultValue={a.max_grade ?? 100} className="block w-full rounded-lg border border-ink-200 p-2" />
+                            </label>
+                            {scoreError && <p role="alert" className="col-span-2 text-bad">{scoreError}</p>}
+                            <button type="button" disabled={saving} onClick={() => setScoringId(null)}>Cancel</button>
+                            <button disabled={saving} className="rounded-lg bg-brand-600 p-2 text-white">{saving ? "Saving…" : "Save score"}</button>
+                          </form>
+                        ) : (
+                          <>
+                            <button disabled={saving || a.id.startsWith("temp-")} onClick={() => { setScoringId(a.id); setScoreError(""); }}
+                              className="rounded-lg bg-brand-50 px-3 py-2 text-sm font-medium text-brand-700">Add score</button>
+                            <button aria-label={"Delete " + a.name} disabled={saving} onClick={() => handleDeleteAssignment(a.id)}
+                              className="p-1 text-ink-400 hover:text-bad">×</button>
+                          </>
+                        )}
                       </div>
                     );
                   })}
@@ -380,7 +432,7 @@ export default function CourseDetailPage() {
             {assignments.filter((a: any) => a.completed).length === 0 ? (
               <div className="py-10 text-center">
                 <p className="text-sm text-ink-400 mb-1">No grades yet</p>
-                <p className="text-xs text-ink-400">Add categories first, then grades</p>
+                <p className="text-xs text-ink-400">{!categories.length ? "Add a grading category to begin." : assignments.length ? "Choose Add score on an upcoming assignment." : "Add a graded assignment to see your course average."}</p>
               </div>
             ) : (
               <div className="divide-y divide-ink-100 max-h-80 overflow-y-auto">

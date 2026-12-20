@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase";
 import { cached, invalidate } from "@/lib/cache";
-import { getLetterGrade, getGradeColor, getGradePoints } from "@/lib/utils";
-import { semesterGpa, cumulativeGpa, formatGpa, courseGrade } from "@/lib/gpa";
+import { getLetterGrade, getGradeColor } from "@/lib/utils";
+import { semesterGpa, cumulativeGpa, formatGpa, courseGrade, projectedCourse, requiredPlannedGpa } from "@/lib/gpa";
 import { isCurrentTerm } from "@/lib/terms";
 
 function Logo() {
@@ -65,61 +65,33 @@ export default function GPAPage() {
       .map((course: any) => {
       const cats = (catData || []).filter((c: any) => c.course_id === course.id);
       const courseAssigns = (assignData || []).filter((a: any) => a.course_id === course.id && a.completed);
-      return { ...course, current_grade: courseGrade(cats, courseAssigns) };
+      return { ...course, hasGrades: courseAssigns.length > 0, current_grade: courseGrade(cats, courseAssigns) };
     });
     setCourses(liveCourses);
-    const initial: Record<string, number> = {};
-    liveCourses.forEach((c: any) => { initial[c.id] = c.current_grade || 0; });
-    setWhatIfGrades(initial);
     setLoading(false);
   };
 
   // Each figure blends with what the student was carrying in, so the planner
   // agrees with the dashboard. With no prior data these fall back to
   // semester-only, which is what they always were.
-  const blend = (rows: { grade: number; credits: number }[]) => {
-    const sem = semesterGpa(rows.map(r => ({ current_grade: r.grade, credits: r.credits })));
-    const cum = cumulativeGpa(sem, prior.gpa, prior.credits);
-    return cum !== null ? cum : sem.gpa;
-  };
-
+  const blend = (sem: ReturnType<typeof semesterGpa>) =>
+    cumulativeGpa(sem, prior.gpa, prior.credits) ?? sem.gpa;
   const hasPrior = prior.gpa !== null && prior.credits !== null && prior.credits > 0;
 
-  const currentGPA = blend(
-    courses.map(c => ({ grade: c.current_grade || 0, credits: c.credits || 3 }))
-  );
+  const currentGPA = blend(semesterGpa(courses));
+  const projected = courses.map(c => projectedCourse(c, whatIfGrades[c.id]));
+  const projectedSemester = semesterGpa(projected);
+  const whatIfGPA = blend(projectedSemester);
+  const planned = hypothetical.map(c => ({
+    current_grade: c.grade, credits: c.credits, hasGrades: true,
+  }));
+  const combinedGPA = blend(semesterGpa([...projected, ...planned]));
+  const plannedCredits = planned.reduce((sum, c) => sum + c.credits, 0);
+  const needed = requiredPlannedGpa(targetGPA, projectedSemester, plannedCredits, prior);
 
-  const whatIfGPA = blend(
-    courses.map(c => ({ grade: whatIfGrades[c.id] ?? c.current_grade ?? 0, credits: c.credits || 3 }))
-  );
-
-  const allCourses = [
-    ...courses.map(c => ({ name: c.name, credits: c.credits || 3, grade: whatIfGrades[c.id] ?? c.current_grade ?? 0 })),
-    ...hypothetical,
-  ];
-  const combinedGPA = blend(allCourses.map(c => ({ grade: c.grade, credits: c.credits })));
-
-  const neededPerCourse = () => {
-    if (hypothetical.length === 0 && courses.length === 0) return null;
-    const currentPoints = courses.reduce((sum, c) => sum + getGradePoints(c.current_grade || 0) * (c.credits || 3), 0);
-    const currentCredits = courses.reduce((sum, c) => sum + (c.credits || 3), 0);
-    const hypCredits = hypothetical.reduce((sum, c) => sum + c.credits, 0);
-    if (hypCredits === 0) return null;
-
-    // Prior credits count toward the target too. Without them the answer is
-    // badly wrong for anyone past their first semester: a 2.0 across 45 credits
-    // takes far more than a good term to pull up to a 3.5.
-    const priorCredits = hasPrior ? (prior.credits as number) : 0;
-    const priorPoints = hasPrior ? (prior.gpa as number) * priorCredits : 0;
-
-    const needed =
-      (targetGPA * (priorCredits + currentCredits + hypCredits) - priorPoints - currentPoints) / hypCredits;
-    return Math.min(4.0, Math.max(0, needed));
-  };
-
-  const needed = neededPerCourse();
-
+  const validGrade = newCourse.grade.trim() !== "" && Number(newCourse.grade) >= 0 && Number(newCourse.grade) <= 100;
   const addHypothetical = () => {
+    if (!validGrade) return;
     setHypothetical([...hypothetical, {
       id: Date.now(),
       name: newCourse.name || "New Course",
@@ -191,14 +163,26 @@ export default function GPAPage() {
                       <div className="flex items-center justify-between mb-2">
                         <div className="text-sm font-medium text-ink-900">{course.name}</div>
                         <div className="flex items-center gap-2">
-                          <span className={`text-sm font-medium ${getGradeColor(grade)}`}>{grade}%</span>
-                          <span className="text-xs text-ink-400">{getLetterGrade(grade)}</span>
+                          {course.hasGrades || whatIfGrades[course.id] !== undefined ? (
+                            <>
+                              <span className={`text-sm font-medium ${getGradeColor(grade)}`}>{grade}%</span>
+                              <span className="text-xs text-ink-400">{getLetterGrade(grade)}</span>
+                            </>
+                          ) : <span className="text-sm text-ink-400">Ungraded</span>}
+                          {whatIfGrades[course.id] !== undefined && (
+                            <button className="text-xs text-purple-600" onClick={() => {
+                              const next = { ...whatIfGrades };
+                              delete next[course.id];
+                              setWhatIfGrades(next);
+                            }}>Reset</button>
+                          )}
                         </div>
                       </div>
                       <input
                         type="range"
                         min="0"
                         max="100"
+                        aria-label={`What-if grade for ${course.name}`}
                         value={grade}
                         onChange={(e) => setWhatIfGrades({ ...whatIfGrades, [course.id]: parseInt(e.target.value) })}
                         className="w-full accent-purple-600"
@@ -231,7 +215,7 @@ export default function GPAPage() {
               {needed !== null && (
                 <div className={`rounded-xl p-3 text-sm ${needed <= 4.0 ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-bad"}`}>
                   {needed <= 4.0
-                    ? `You need an avg of ${(needed * 25).toFixed(0)}% (${getLetterGrade(needed * 25)}) across your planned courses to reach ${targetGPA.toFixed(1)} GPA`
+                    ? `You need a GPA of ${needed.toFixed(2)} across your planned courses to reach ${targetGPA.toFixed(1)} GPA`
                     : `A ${targetGPA.toFixed(1)} GPA is not achievable with your current courses — add more credits`
                   }
                 </div>
@@ -270,7 +254,8 @@ export default function GPAPage() {
                   />
                   <button
                     onClick={addHypothetical}
-                    className="bg-purple-600 text-white rounded-xl text-sm font-medium hover:bg-purple-700 transition-colors"
+                    disabled={!validGrade}
+                    className="bg-purple-600 text-white rounded-xl text-sm font-medium hover:bg-purple-700 transition-colors disabled:opacity-50"
                   >
                     + Add
                   </button>
