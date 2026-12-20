@@ -17,23 +17,23 @@ const spaceGrotesk = Space_Grotesk({
 
 export const metadata: Metadata = {
   title: {
-    default: "Ampliscore — Know where you stand",
+    default: "Ampliscore — Track your college GPA in real time",
     template: "%s | Ampliscore",
   },
-  description: "Track your grades, predict your final score, find the best professors, and plan your GPA — all in one place. Free for US college students.",
+  description: "Enter scores and see your class grades and GPA update instantly. Track up to four college courses for free.",
   keywords: ["grade tracker", "GPA calculator", "college grades", "professor ratings", "GPA planner", "student app"],
   metadataBase: new URL("https://ampliscore.app"),
   openGraph: {
     type: "website",
     siteName: "Ampliscore",
-    title: "Ampliscore — Know where you stand",
+    title: "Ampliscore — Track your college GPA in real time",
     description: "Track your grades, predict your final score, find the best professors, and plan your GPA — all in one place.",
     url: "https://ampliscore.app",
-    images: [{ url: "/api/og", width: 1200, height: 630, alt: "Ampliscore — Know where you stand" }],
+    images: [{ url: "/api/og", width: 1200, height: 630, alt: "Ampliscore — Track your college GPA in real time" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Ampliscore — Know where you stand",
+    title: "Ampliscore — Track your college GPA in real time",
     description: "Track your grades, predict your final score, find the best professors, and plan your GPA.",
     images: ["/api/og"],
   },

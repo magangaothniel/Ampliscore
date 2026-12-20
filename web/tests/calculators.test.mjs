@@ -15,3 +15,16 @@ test("semester and cumulative credits include zero percentages", () => {
   assert.equal(semester.gpa,3);
   assert.equal(cumulativeGpa(semester,2,4),2.5);
 });
+
+test("the homepage exam example moves three equal-credit classes from 3.00 to 3.23", async () => {
+  const {courseGrade,formatGpa} = await import("../src/lib/gpa.ts");
+  for (const completed of [false,true]) {
+    const chemistry = courseGrade([{id:"work",weight:70},{id:"exam",weight:30}], [
+      {category_id:"work",grade:78,max_grade:100,completed:true},
+      {category_id:"exam",grade:95,max_grade:100,completed},
+    ]);
+    assert.equal(chemistry,completed ? 83.1 : 78);
+    const sem = semesterGpa([chemistry,91,85].map(current_grade => ({current_grade,credits:3})));
+    assert.equal(formatGpa(sem.gpa),completed ? "3.23" : "3.00");
+  }
+});

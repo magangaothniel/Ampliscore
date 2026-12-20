@@ -14,6 +14,8 @@
 
 - 611207c shipped Sprint 2. Added opt-in digest fan-out, per-user delivery and K-State import scaffolding. DST, message identity, aggregate validation, catalog permissions, web TypeScript and eight web tests passed. Azure host registration remains untested.
 
+- 016e8d3 shipped the Functions scaffolding. The homepage leads with real-time college GPA tracking and includes a working 3.00 to 3.23 sample. Nine web tests, TypeScript, 60-page production build, rendered hero, calculator metadata and sitemap checks passed.
+
 ## Next
 
-Clarify the homepage GPA value, then complete iOS readiness.
+Finish mobile import and iOS readiness.

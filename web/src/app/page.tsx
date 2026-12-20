@@ -1,8 +1,9 @@
+import GpaExample from "@/components/GpaExample";
 import Link from "next/link";
 
 function Logo() {
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex items-center gap-1.5 sm:gap-3">
       <svg aria-hidden="true" width="36" height="36" viewBox="0 0 64 64" fill="none">
       <defs>
         <linearGradient id="capG_app" gradientUnits="userSpaceOnUse" x1="0" y1="64" x2="64" y2="0">
@@ -18,7 +19,7 @@ function Logo() {
         <circle cx="59" cy="45.6" r="4.9" fill="#7C3AED" />
       </g>
     </svg>
-      <span className="text-xl font-medium text-ink-900">
+      <span className="text-base sm:text-xl font-medium text-ink-900">
         ampli<span className="text-purple-600">score</span>
       </span>
     </div>
@@ -26,17 +27,16 @@ function Logo() {
 }
 
 export default function LandingPage() {
-  /* RedesignV2 */
   return (
     <main className="min-h-screen bg-brand-50">
-      <nav className="flex items-center justify-between px-6 md:px-8 py-5 bg-white border-b border-ink-200">
+      <nav className="flex items-center justify-between px-3 sm:px-6 md:px-8 py-5 bg-white border-b border-ink-200">
         <Logo />
         <div className="flex items-center gap-2">
-          <Link href="/login" className="text-sm text-ink-600 hover:text-ink-900 font-medium px-4 py-2">
+          <Link href="/login" className="text-sm text-ink-600 hover:text-ink-900 font-medium px-1 sm:px-4 py-2">
             Log in
           </Link>
-          <Link href="/register" className="text-sm bg-brand-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-brand-700 transition-colors">
-            Get started free
+          <Link href="/register" className="text-sm bg-brand-600 text-white px-2 sm:px-4 py-2 rounded-lg font-medium hover:bg-brand-700 transition-colors">
+            Sign up free
           </Link>
         </div>
       </nav>
@@ -45,61 +45,25 @@ export default function LandingPage() {
       <section className="max-w-6xl mx-auto px-6 pt-16 md:pt-24 pb-20 grid md:grid-cols-2 gap-12 md:gap-16 items-center">
         <div>
           <h1 className="font-display text-4xl md:text-5xl font-bold text-ink-900 leading-[1.1] tracking-tight mb-5">
-            Upload your syllabus.
+            Track your college GPA
             <br />
-            <span className="text-brand-600">Know where you stand.</span>
+            <span className="text-brand-600">in real time.</span>
           </h1>
           <p className="text-lg text-ink-600 leading-relaxed mb-8 max-w-md">
-            Turn a PDF or photo into a course with grading weights and deadlines.
-            Review the details, then enter scores to see your grade and GPA update.
+            Enter a quiz, assignment, or exam score and see your class grade and GPA update instantly. Ampliscore does the math so you can see which classes need your attention.
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <Link href="/register" className="bg-brand-600 text-white px-6 py-3 rounded-lg font-medium text-sm hover:bg-brand-700 transition-colors">
-              Sign up to import for free
+              Track my GPA for free
             </Link>
-            <Link href="/login" className="text-ink-900 bg-white border border-ink-200 px-6 py-3 rounded-lg font-medium text-sm hover:bg-brand-50 transition-colors">
-              Log in
+            <Link href="/gpa-calculator" className="text-ink-900 bg-white border border-ink-200 px-6 py-3 rounded-lg font-medium text-sm hover:bg-brand-50 transition-colors">
+              Try the GPA calculator
             </Link>
           </div>
-          <p className="text-sm text-ink-400 mt-4">Free for 4 courses. No card required.</p>
+          <p className="text-sm text-ink-400 mt-4">Track up to 4 courses free. No credit card required.</p>
         </div>
 
-        {/* Real product view — this is what the dashboard actually shows */}
-        <div className="bg-white rounded-xl border border-ink-200 shadow-card p-6">
-          <p className="text-xs font-semibold uppercase tracking-wide text-ink-400 mb-1">Current GPA</p>
-          <div className="font-display text-6xl font-bold text-brand-600 tnum leading-none mb-6">3.42</div>
-          <div className="space-y-4">
-            {[
-              { name: "Organic Chemistry", code: "CHM 350", pct: 78, grade: "C+", tone: "warn" },
-              { name: "Linear Algebra", code: "MATH 220", pct: 91, grade: "A-", tone: "good" },
-              { name: "Microeconomics", code: "ECON 120", pct: 85, grade: "B", tone: "good" },
-            ].map((c) => (
-              <div key={c.code}>
-                <div className="flex items-baseline justify-between mb-1.5">
-                  <div>
-                    <p className="text-sm font-medium text-ink-900">{c.name}</p>
-                    <p className="text-xs text-ink-400">{c.code}</p>
-                  </div>
-                  <div className="text-right">
-                    <p className={`font-display text-lg font-bold tnum ${c.tone === "warn" ? "text-warn" : "text-good"}`}>
-                      {c.pct}%
-                    </p>
-                    <p className="text-xs text-ink-400 tnum">{c.grade}</p>
-                  </div>
-                </div>
-                <div className="h-1.5 bg-ink-100 rounded-full overflow-hidden">
-                  <div
-                    className={`h-full rounded-full ${c.tone === "warn" ? "bg-warn" : "bg-good"}`}
-                    style={{ width: `${c.pct}%` }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-          <p className="text-xs text-ink-400 mt-6 pt-4 border-t border-ink-100">
-            Your GPA updates the moment you enter a grade.
-          </p>
-        </div>
+        <GpaExample />
       </section>
 
       {/* What it does — plain statements, no icons, no filler */}
@@ -108,33 +72,35 @@ export default function LandingPage() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-px bg-ink-200 rounded-xl overflow-hidden border border-ink-200">
           {[
             {
-              title: "Live GPA",
-              desc: "Enter a grade and your GPA updates instantly. No waiting until December to find out where you landed.",
+              title: "See your grade in each class",
+              desc: "An exam can count more than a quiz. Ampliscore uses your instructor’s grading weights to calculate your current grade.",
             },
             {
-              title: "What you need to score",
-              desc: "Set a target grade and our AI tells you what you need on everything left, and whether it is still achievable.",
+              title: "Track your semester GPA",
+              desc: "See how each class affects your GPA based on its credit hours. Add your previous GPA and credits to track your cumulative GPA too.",
             },
             {
-              title: "Warns you early",
-              desc: "A course slipping toward failing shows up on your dashboard and in a Monday email.",
+              title: "Plan for finals",
+              desc: "Choose the course grade you want and calculate the score you need on your final exam.",
+              link: "/final-grade-calculator",
             },
             {
-              title: "Syllabus import",
-              desc: "Check the categories, weights and due dates pulled from your syllabus before saving your course.",
+              title: "Set up classes faster",
+              desc: "Add a class by hand or upload your syllabus to fill in grading weights and deadlines. Review the details before saving.",
             },
             {
-              title: "Plans your GPA",
-              desc: "Model next semester before you register. Know what keeps the scholarship.",
+              title: "Check your GPA goal",
+              desc: "Try different grades in the GPA planner to see what it would take to keep your scholarship or reach your target.",
             },
             {
-              title: "Rates professors",
-              desc: "Reviews from students who took the class, tied to the course code.",
+              title: "Choose your next professor",
+              desc: "Read reviews from students who took the class at your school.",
             },
           ].map((f) => (
             <div key={f.title} className="bg-white p-6">
               <h3 className="font-medium text-ink-900 mb-2">{f.title}</h3>
               <p className="text-sm text-ink-600 leading-relaxed">{f.desc}</p>
+              {f.link && <Link href={f.link} className="mt-2 block text-sm font-medium text-brand-700">Try the final grade calculator →</Link>}
             </div>
           ))}
         </div>
@@ -149,7 +115,7 @@ export default function LandingPage() {
             <div className="font-display text-3xl font-bold text-ink-900 tnum mb-5">
               $0<span className="text-sm text-ink-400 font-normal font-sans">/mo</span>
             </div>
-            {["Up to 4 courses", "Grade tracking and weighted categories", "Professor ratings"].map((f) => (
+            {["Real-time GPA tracking", "Up to 4 courses", "Weighted class grades", "Professor ratings"].map((f) => (
               <div key={f} className="flex items-start gap-2 text-sm text-ink-600 mb-2.5">
                 <span className="text-good mt-0.5">✓</span> {f}
               </div>
