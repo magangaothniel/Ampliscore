@@ -1,4 +1,5 @@
 "use client";
+import ShareSetup from "@/components/ShareSetup";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -296,6 +297,7 @@ export default function CourseDetailPage() {
               <div className="text-sm text-ink-400">{hasAnyGrades ? getLetterGrade(currentGrade) : "No grades yet"}</div>
             </div>
           </div>
+          <ShareSetup id={course.id} />
           <div className="mt-4 w-full bg-brand-50 rounded-full h-3">
             <div
               className="h-3 rounded-full transition-all"

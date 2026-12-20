@@ -6,6 +6,8 @@
 
 - 6f8168f recorded Sprint 1. Public final exam and GPA calculators include local calculations, canonical and Open Graph metadata, sitemap entries and signup links. Web TypeScript and eight tests passed.
 
+- 979a26b shipped calculators. Setup sharing includes revocation and idempotent copy. Isolated PostgreSQL verified privacy, ownership, copy, retry and revocation. Web TypeScript and eight tests passed.
+
 ## Next
 
-Add private-by-default syllabus setup sharing.
+Add passes, import quota and referral cap.
