@@ -37,6 +37,8 @@
 
 - The retention report now runs as one file in Azure Cloud Shell. Five offline tests cover redaction, incomplete configuration, filtered rules, versions and snapshots. The live configuration and the account closure deadline remain unverified.
 
+- Signed-out shared previews now offer sign-in and signup before copying. The invitation page detects a new login in a second tab. Revocation while a preview is open now gives the recipient an explanation. Local Chrome verified these states, grade privacy, copy retries and the Free upgrade prompt with simulated users and in-memory PostgreSQL.
+
 ## Next
 
 Confirm the Azure retention configuration and stage setup sharing, access and billing using HUMAN_ACTION_ITEMS.md. Mobile work is paused.
