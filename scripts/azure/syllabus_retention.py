@@ -1,0 +1,129 @@
+"""Read-only Azure Cloud Shell report. Never list files or print raw policies."""
+
+import json
+import subprocess
+import sys
+
+SCOPE = ["--subscription", "064b7a7c-7d8a-46db-a802-27b0ee09a10b",
+         "--resource-group", "rg-ampliscore-prod"]
+ACCOUNT = "stampliscoreprod01"
+PREFIX = "syllabi/"
+AGE_FIELDS = ("daysAfterModificationGreaterThan", "daysAfterCreationGreaterThan",
+              "daysAfterLastAccessTimeGreaterThan", "daysAfterLastTierChangeGreaterThan")
+
+
+def read_config(command, query):
+    try:
+        result = subprocess.run(
+            ["az", "storage", "account", *command, *SCOPE, "--query", query,
+             "--only-show-errors", "--output", "json"],
+            check=True, capture_output=True, text=True, timeout=60,
+        )
+        return json.loads(result.stdout)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        # CLI diagnostics can contain account paths. Keep the report shareable.
+        return None
+
+
+def flag(value):
+    return value if isinstance(value, bool) else "unknown"
+
+
+def recovery(value):
+    if not isinstance(value, dict):
+        return "unknown"
+    days = value.get("days")
+    return {"enabled": flag(value.get("enabled")),
+            "days": days if type(days) is int else None}
+
+
+def summarize_rule(rule):
+    if not isinstance(rule, dict):
+        return {"scope": "unknown"}
+    definition = rule.get("definition") or {}
+    filters = definition.get("filters") or {}
+    prefixes = filters.get("prefixMatch") or []
+    types = filters.get("blobTypes") or []
+    if not isinstance(prefixes, list) or not all(isinstance(p, str) for p in prefixes):
+        return {"scope": "unknown"}
+    if not isinstance(types, list) or any(not isinstance(t, str) for t in types):
+        return {"scope": "unknown"}
+    if types and "blockBlob" not in types:
+        return None
+    if prefixes and not any(PREFIX.startswith(p) or p.startswith(PREFIX) for p in prefixes):
+        return None
+    covers = not prefixes or any(PREFIX.startswith(p) for p in prefixes)
+    restricted = any(v for k, v in filters.items() if k not in ("prefixMatch", "blobTypes"))
+    scope = "all syllabus paths" if covers and not restricted else "partial or filtered"
+    if not types or rule.get("type") != "Lifecycle":
+        scope = "unknown"
+    summary = {"enabled": flag(rule.get("enabled")), "scope": scope}
+    for kind in ("baseBlob", "snapshot", "version"):
+        action = ((definition.get("actions") or {}).get(kind) or {}).get("delete")
+        if action is None:
+            summary[kind] = "no deletion"
+            continue
+        ages = {field: action[field] for field in AGE_FIELDS
+                if isinstance(action, dict) and type(action.get(field)) in (int, float)}
+        summary[kind] = ages if ages and len(ages) == len(action) else "review condition"
+    return summary
+
+
+def report(read=read_config):
+    public = read(["show", "--name", ACCOUNT], "allowBlobPublicAccess")
+    service = read(["blob-service-properties", "show", "--account-name", ACCOUNT],
+                   "{blob:deleteRetentionPolicy,container:containerDeleteRetentionPolicy,"
+                   "versions:isVersioningEnabled,restore:restorePolicy}")
+    rules = read(["management-policy", "show", "--account-name", ACCOUNT], "policy.rules")
+    service = service if isinstance(service, dict) else {}
+    summaries = []
+    if isinstance(rules, list):
+        for rule in rules:
+            try:
+                summary = summarize_rule(rule)
+            except (TypeError, AttributeError):
+                summary = {"scope": "unknown"}
+            if summary:
+                summaries.append(summary)
+    recovery_settings = {
+        "blobRecovery": recovery(service.get("blob")),
+        "containerRecovery": recovery(service.get("container")),
+        "pointInTimeRestore": recovery(service.get("restore")),
+    }
+    checks = []
+    if public is not False:
+        checks.append("Verify that public blob access is disabled.")
+    if not service:
+        checks.append("Blob recovery configuration unavailable.")
+    elif flag(service.get("versions")) == "unknown" or any(
+        setting == "unknown" or setting["enabled"] == "unknown" or
+        (setting["enabled"] and setting["days"] is None)
+        for setting in recovery_settings.values()
+    ):
+        checks.append("Some recovery settings are unknown. Check the storage account configuration.")
+    if not isinstance(rules, list):
+        checks.append("Lifecycle policy missing or unreadable.")
+    else:
+        complete = [r for r in summaries if r.get("enabled") is True and r["scope"] == "all syllabus paths"]
+        for kind, label in (("baseBlob", "uploads"), ("version", "versions"), ("snapshot", "snapshots")):
+            if not any(isinstance(r[kind], dict) for r in complete):
+                checks.append(f"No confirmed deletion rule for all syllabus {label}. "
+                              "Check whether these exist and how they expire.")
+        if any(r["scope"] == "unknown" or "review condition" in r.values() for r in summaries):
+            checks.append("Review unsupported rule details in Azure.")
+    return {
+        "publicBlobAccessAllowed": flag(public),
+        **recovery_settings,
+        "versioning": flag(service.get("versions")),
+        "syllabusRules": summaries,
+        "review": checks,
+        "requiredFollowUp": "Verify deletion within 30 days of account closure, including recoverable copies. "
+                            "Upload age alone cannot confirm that deadline.",
+    }
+
+
+if __name__ == "__main__":
+    result = report()
+    print(json.dumps(result, indent=2))
+    if result["review"]:
+        sys.exit(1)

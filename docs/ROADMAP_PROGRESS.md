@@ -35,6 +35,8 @@
 - Two isolated Chrome profiles exercised the local sharing UI against the migration in PGlite. Recipient preview excluded grades and assignment titles. Copy, retry at four courses, revocation, retained copies and fifth-course upgrade passed. Authentication and the database API were simulated.
 - Eight Stripe route tests cover the three plans, delayed payments, receipt replay, failed writes, cancellation and expanded customer records with simulated providers. The subscription webhook now confirms the returned Pro grant before acknowledging delivery. Live Stripe test mode, hosted Supabase and Azure retention still require external checks.
 
+- The retention report now runs as one file in Azure Cloud Shell. Five offline tests cover redaction, incomplete configuration, filtered rules, versions and snapshots. The live configuration and the account closure deadline remain unverified.
+
 ## Next
 
 Confirm the Azure retention configuration and stage setup sharing, access and billing using HUMAN_ACTION_ITEMS.md. Mobile work is paused.
