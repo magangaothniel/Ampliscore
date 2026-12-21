@@ -32,6 +32,9 @@
 
 - The pending free-scan migration rejects expired reservations without charging the allowance. Offline PostgreSQL verified retry, account separation, the successful scan cap, four-month pass grants, payment replay, referral expiry and subscription preservation. Repeat with `NODE_PATH="$prefix/node_modules" node web/tests/sql/check-access.cjs` using the same temporary PGlite installation as sharing. The cron stub verifies registration only. The local phone preview with passes enabled verified referral progress, manual copy fallback and Free versus Pro messaging.
 
+- Two isolated Chrome profiles exercised the local sharing UI against the migration in PGlite. Recipient preview excluded grades and assignment titles. Copy, retry at four courses, revocation, retained copies and fifth-course upgrade passed. Authentication and the database API were simulated.
+- Eight Stripe route tests cover the three plans, delayed payments, receipt replay, failed writes, cancellation and expanded customer records with simulated providers. The subscription webhook now confirms the returned Pro grant before acknowledging delivery. Live Stripe test mode, hosted Supabase and Azure retention still require external checks.
+
 ## Next
 
 Confirm the Azure retention configuration and stage setup sharing, access and billing using HUMAN_ACTION_ITEMS.md. Mobile work is paused.

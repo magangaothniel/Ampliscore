@@ -19,8 +19,8 @@ export async function POST(req: NextRequest) {
   let event: Stripe.Event;
   try {
     event = stripe.webhooks.constructEvent(body, sig, process.env.STRIPE_WEBHOOK_SECRET!);
-  } catch (err: any) {
-    return NextResponse.json({ error: `Webhook error: ${err.message}` }, { status: 400 });
+  } catch {
+    return NextResponse.json({ error: "Invalid webhook" }, { status: 400 });
   }
 
   const supabase = getAdminClient();
@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
   if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
     const session = event.data.object as Stripe.Checkout.Session;
     const userId = session.metadata?.userId;
-    const customerId = session.customer as string;
+    const customerId = typeof session.customer === "string" ? session.customer : session.customer?.id;
 
     if (session.payment_status === "unpaid") return NextResponse.json({ received: true });
     if (session.mode === "payment") {
@@ -41,18 +41,22 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({received:true});
     }
     if (session.mode === "subscription" && userId && customerId) {
-      const {error} = await supabase.from("profiles").update({
+      // A successful update can match zero rows. Confirm the saved entitlement
+      // so a missing profile or failed grant still triggers Stripe redelivery.
+      const { error, data: profile } = await supabase.from("profiles").update({
         is_pro: true,
         stripe_customer_id: customerId,
         pro_source: "stripe",
-      }).eq("id", userId);
-      if (error) return NextResponse.json({error:"Retry grant"}, {status:500});
+      }).eq("id", userId).select("is_pro,pro_source,stripe_customer_id").single();
+      if (error || !profile?.is_pro || profile.pro_source !== "stripe" || profile.stripe_customer_id !== customerId) {
+        return NextResponse.json({ error: "Retry grant" }, { status: 500 });
+      }
     }
   }
 
   if (event.type === "customer.subscription.deleted") {
     const subscription = event.data.object as Stripe.Subscription;
-    const customerId = subscription.customer as string;
+    const customerId = typeof subscription.customer === "string" ? subscription.customer : subscription.customer.id;
     // Scoped to Stripe-sourced Pro so a user who cancelled here but now
     // subscribes through the App Store keeps their access.
     const {error} = await supabase
