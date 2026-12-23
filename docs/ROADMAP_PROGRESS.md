@@ -39,6 +39,8 @@
 
 - Signed-out shared previews now offer sign-in and signup before copying. The invitation page detects a new login in a second tab. Revocation while a preview is open now gives the recipient an explanation. Local Chrome verified these states, grade privacy, copy retries and the Free upgrade prompt with simulated users and in-memory PostgreSQL.
 
+- December 23. The supplied Azure summary confirms public blob access and blob soft delete are disabled. Lifecycle and other recovery settings remain unresolved. The revised read-only Cloud Shell report queries Resource Manager directly and distinguishes missing policies from access errors. Seven offline tests passed. Production is the only hosted environment.
+
 ## Next
 
 Confirm the Azure retention configuration and stage setup sharing, access and billing using HUMAN_ACTION_ITEMS.md. Mobile work is paused.

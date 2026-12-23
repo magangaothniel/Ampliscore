@@ -1,8 +1,9 @@
 import json
+import subprocess
 import unittest
 from unittest.mock import patch
 
-from syllabus_retention import read_config, report
+from syllabus_retention import RESOURCE, read_config, report
 
 
 def lifecycle(prefix="syllabi/", enabled=True, **filters):
@@ -15,8 +16,12 @@ def lifecycle(prefix="syllabi/", enabled=True, **filters):
 
 
 def run(rules):
-    responses = iter([False, {"blob": {"enabled": True, "days": 5}, "versions": True,
-                              "container": {"enabled": False}, "restore": {"enabled": False}}, rules])
+    responses = iter([
+        {"allowBlobPublicAccess": False},
+        {"deleteRetentionPolicy": {"enabled": True, "days": 5}, "isVersioningEnabled": True,
+         "containerDeleteRetentionPolicy": {"enabled": False}, "restorePolicy": {"enabled": False}},
+        {"policy": {"rules": rules}},
+    ])
     return report(lambda *_: next(responses))
 
 
@@ -59,9 +64,37 @@ class RetentionTest(unittest.TestCase):
 
     @patch("syllabus_retention.subprocess.run")
     def test_only_read_account_configuration(self, execute):
-        execute.return_value.stdout = "null"
+        execute.return_value.stdout = '{"properties":{}}'
         report(read_config)
         commands = [call.args[0] for call in execute.call_args_list]
-        self.assertEqual([c[3:c.index("--subscription")-2] for c in commands],
-                         [["show"], ["blob-service-properties", "show"], ["management-policy", "show"]])
-        self.assertTrue(all(c[:3] == ["az", "storage", "account"] for c in commands))
+        self.assertEqual([c[5].split("?")[0] for c in commands], [
+            RESOURCE, RESOURCE + "/blobServices/default", RESOURCE + "/managementPolicies/default"])
+        self.assertTrue(all(c[:5] == ["az", "rest", "--method", "get", "--url"] for c in commands))
+
+    @patch("syllabus_retention.subprocess.run")
+    def test_service_omissions_do_not_imply_disabled_or_missing_policy(self, execute):
+        for code, reason in (("ManagementPolicyNotFound", "policy not configured"),
+                             ("AuthorizationFailed", "access denied"),
+                             ("ResourceNotFound", "resource not found"),
+                             ("unknown", "Azure request failed")):
+            execute.side_effect = [
+                subprocess.CompletedProcess([], 0, '{"properties":{"allowBlobPublicAccess":false}}'),
+                subprocess.CompletedProcess([], 0, '{"properties":{"deleteRetentionPolicy":{"enabled":false}}}'),
+                subprocess.CalledProcessError(1, [], stderr=code + " private-path"),
+            ]
+            summary = report()
+            self.assertIs(summary["publicBlobAccessAllowed"], False)
+            self.assertIs(summary["blobRecovery"]["enabled"], False)
+            for field in ("versioning", "containerRecovery", "pointInTimeRestore"):
+                self.assertEqual(summary[field], "unknown")
+            self.assertEqual(summary["configurationReads"]["lifecycle"], reason)
+            self.assertNotIn("private-path", json.dumps(summary))
+
+    @patch("syllabus_retention.subprocess.run")
+    def test_empty_policy_differs_from_unreadable_configuration(self, execute):
+        execute.return_value.stdout = '{"properties":{"policy":{"rules":[]}}}'
+        self.assertEqual(report()["configurationReads"]["lifecycle"], "read")
+        execute.return_value.stdout = '{"properties":{}}'
+        self.assertEqual(report()["configurationReads"]["lifecycle"], "rules absent from response")
+        execute.return_value.stdout = "invalid"
+        self.assertEqual(report()["configurationReads"]["lifecycle"], "unreadable response")

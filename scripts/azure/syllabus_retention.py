@@ -4,25 +4,51 @@ import json
 import subprocess
 import sys
 
-SCOPE = ["--subscription", "064b7a7c-7d8a-46db-a802-27b0ee09a10b",
-         "--resource-group", "rg-ampliscore-prod"]
-ACCOUNT = "stampliscoreprod01"
+RESOURCE = (
+    "https://management.azure.com/subscriptions/064b7a7c-7d8a-46db-a802-27b0ee09a10b"
+    "/resourceGroups/rg-ampliscore-prod/providers/Microsoft.Storage/storageAccounts/stampliscoreprod01"
+)
+API_VERSION = "2023-05-01"
 PREFIX = "syllabi/"
 AGE_FIELDS = ("daysAfterModificationGreaterThan", "daysAfterCreationGreaterThan",
               "daysAfterLastAccessTimeGreaterThan", "daysAfterLastTierChangeGreaterThan")
 
 
-def read_config(command, query):
+class ReadFailure(Exception):
+    """Only pass fixed diagnostic labels to the report."""
+
+
+def read_config(path):
+    # ARM returns the properties envelope directly. CLI storage wrappers may
+    # flatten or omit fields, and querying policy.rules there can return null.
     try:
         result = subprocess.run(
-            ["az", "storage", "account", *command, *SCOPE, "--query", query,
+            ["az", "rest", "--method", "get", "--url",
+             f"{RESOURCE}{path}?api-version={API_VERSION}",
              "--only-show-errors", "--output", "json"],
             check=True, capture_output=True, text=True, timeout=60,
         )
-        return json.loads(result.stdout)
-    except (OSError, subprocess.SubprocessError, ValueError):
-        # CLI diagnostics can contain account paths. Keep the report shareable.
-        return None
+        response = json.loads(result.stdout)
+    except subprocess.CalledProcessError as exc:
+        detail = (exc.stderr or "").lower()
+        if "authorizationfailed" in detail or "forbidden" in detail:
+            raise ReadFailure("access denied") from None
+        if "managementpolicynotfound" in detail and path == "/managementPolicies/default":
+            raise ReadFailure("policy not configured") from None
+        if "resourcenotfound" in detail or "not found" in detail:
+            raise ReadFailure("resource not found") from None
+        if "az login" in detail or "expiredauthenticationtoken" in detail:
+            raise ReadFailure("sign-in required") from None
+        raise ReadFailure("Azure request failed") from None
+    except FileNotFoundError:
+        raise ReadFailure("Azure CLI unavailable") from None
+    except subprocess.TimeoutExpired:
+        raise ReadFailure("request timed out") from None
+    except (OSError, ValueError):
+        raise ReadFailure("unreadable response") from None
+    if not isinstance(response, dict) or not isinstance(response.get("properties"), dict):
+        raise ReadFailure("missing properties")
+    return response["properties"]
 
 
 def flag(value):
@@ -70,12 +96,30 @@ def summarize_rule(rule):
 
 
 def report(read=read_config):
-    public = read(["show", "--name", ACCOUNT], "allowBlobPublicAccess")
-    service = read(["blob-service-properties", "show", "--account-name", ACCOUNT],
-                   "{blob:deleteRetentionPolicy,container:containerDeleteRetentionPolicy,"
-                   "versions:isVersioningEnabled,restore:restorePolicy}")
-    rules = read(["management-policy", "show", "--account-name", ACCOUNT], "policy.rules")
-    service = service if isinstance(service, dict) else {}
+    diagnostics = {}
+
+    def properties(label, path):
+        try:
+            result = read(path)
+        except ReadFailure as exc:
+            diagnostics[label] = str(exc)
+            return {}
+        if not isinstance(result, dict):
+            diagnostics[label] = "missing properties"
+            return {}
+        diagnostics[label] = "read"
+        return result
+
+    public = properties("account", "").get("allowBlobPublicAccess")
+    settings = properties("blobService", "/blobServices/default")
+    policy = properties("lifecycle", "/managementPolicies/default").get("policy")
+    rules = policy.get("rules") if isinstance(policy, dict) else None
+    service = {
+        "blob": settings.get("deleteRetentionPolicy"),
+        "container": settings.get("containerDeleteRetentionPolicy"),
+        "versions": settings.get("isVersioningEnabled"),
+        "restore": settings.get("restorePolicy"),
+    } if settings else {}
     summaries = []
     if isinstance(rules, list):
         for rule in rules:
@@ -102,7 +146,11 @@ def report(read=read_config):
     ):
         checks.append("Some recovery settings are unknown. Check the storage account configuration.")
     if not isinstance(rules, list):
-        checks.append("Lifecycle policy missing or unreadable.")
+        reason = diagnostics["lifecycle"]
+        if reason == "read":
+            reason = "rules absent from response"
+            diagnostics["lifecycle"] = reason
+        checks.append(f"Lifecycle policy review required ({reason}).")
     else:
         complete = [r for r in summaries if r.get("enabled") is True and r["scope"] == "all syllabus paths"]
         for kind, label in (("baseBlob", "uploads"), ("version", "versions"), ("snapshot", "snapshots")):
@@ -112,6 +160,7 @@ def report(read=read_config):
         if any(r["scope"] == "unknown" or "review condition" in r.values() for r in summaries):
             checks.append("Review unsupported rule details in Azure.")
     return {
+        "configurationReads": diagnostics,
         "publicBlobAccessAllowed": flag(public),
         **recovery_settings,
         "versioning": flag(service.get("versions")),
