@@ -20,3 +20,7 @@ The sharing test enables sharing only in the local child process. It uses two fr
 The 390px recipient signs in in a second tab, copies a setup without grades, retries at four courses, checks a revoked link and keeps the original copy. Republishing produces a new link and exercises the fifth-course upgrade prompt. The SQL checks also compare the exact fields in the shared snapshot. Hosted configuration, real email delivery, provider billing and production RLS still need separate verification.
 
 The Stripe integration check can run independently from the repository root with only PGlite and the web dependencies. It uses the Stripe SDK to sign fictional events locally, the actual webhook handler and migrated database functions, and a simulated Supabase transport. It needs no credentials or running server.
+
+The separate public calculator check uses the live website in an isolated Chrome context. It edits fictional inputs only and checks both signup links without creating an account. Run it with `NODE_PATH="$prefix/node_modules" node --test web/tests/browser/calculators.mjs`.
+
+The local sharing test compares a late Pacific exam against Central time and verifies both copied dates on the recipient’s calendar.

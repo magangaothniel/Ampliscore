@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { createServerSupabaseClient } from "@/lib/supabase-server";
+import ExamDate from "./ExamDate";
 import CopySetup from "./CopySetup";
 
 export const metadata = { title: "Shared syllabus setup", robots: { index: false, follow: false } };
@@ -20,7 +21,7 @@ export default async function Join({ params }: { params: Promise<{slug:string}> 
     <p>Add the grading weights and exam dates to your own course. Your grades stay private.</p>
     {data.categories.map((c: {name:string;weight:number;exams:string[]}, i:number) =>
       <div className="rounded-xl bg-purple-50 p-4" key={i}>{c.name} · {c.weight}%
-        {c.exams.map((date,j) => <p key={j}>Exam · {new Date(date).toLocaleDateString("en-US",{timeZone:"America/Chicago"})} CT</p>)}
+        {c.exams.map((date,j) => <ExamDate key={j} date={date} />)}
       </div>)}
     <CopySetup key={slug} slug={slug} />
   </main>;

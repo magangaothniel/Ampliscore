@@ -79,8 +79,8 @@ async function startApp(t, api) {
   });
 }
 
-async function student(browser, db, api, id, width) {
-  const page = await browser.newPage({ viewport: { width, height: 840 }, serviceWorkers: "block" });
+async function student(browser, db, api, id, width, timezoneId) {
+  const page = await browser.newPage({ viewport: { width, height: 840 }, timezoneId, serviceWorkers: "block" });
   const email = id === owner ? "owner@example.invalid" : "recipient@example.invalid";
   const user = { id, email, aud: "authenticated", role: "authenticated", user_metadata: {}, app_metadata: {} };
   await page.context().route("**/*", async route => {

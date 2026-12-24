@@ -1,7 +1,8 @@
 // Disposable PostgreSQL only. No network, account data or payment provider.
 const { PGlite } = require("@electric-sql/pglite");
 const { readFileSync } = require("node:fs");
-const read = file => readFileSync(file, "utf8");
+const { join } = require("node:path");
+const read = file => readFileSync(join(__dirname, file), "utf8");
 
 async function withAccessDb(run) {
   const db = new PGlite();
@@ -24,8 +25,8 @@ async function withAccessDb(run) {
         insert into cron.jobs values ($1,$2,$3)
       $$;
     `);
-    await db.exec(read("web/src/lib/migrations/2026-09-04-pro-source.sql"));
-    await db.exec(read("web/src/lib/migrations/2026-12-20-access.sql"));
+    await db.exec(read("../../src/lib/migrations/2026-09-04-pro-source.sql"));
+    await db.exec(read("../../src/lib/migrations/2026-12-20-access.sql"));
     await run(db);
   } finally {
     await db.close();
@@ -35,7 +36,7 @@ module.exports = { withAccessDb };
 
 if (require.main === module) {
   withAccessDb(async db => {
-    await db.exec(read("web/tests/sql/access.sql"));
+    await db.exec(read("access.sql"));
     console.log("Pass, referral, expiry and free scan checks passed");
   }).catch(error => {
     console.error(error.message);

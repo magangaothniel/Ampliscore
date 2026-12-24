@@ -1,5 +1,23 @@
 # Roadmap progress
 
+## December 24 launch status
+
+| Workstream | Verified | Remaining milestone |
+| --- | --- | --- |
+| Sprint 0 · foundation | Six Azure services documented as deployed, plus isolated web and database staging | Verify billed services and retention on Azure |
+| Sprint 1 · import and grades | Five hosted fictional previews, four saved courses, 12 assignments and GPA persistence. All authorized scans used | [January 5 demo](DEMO.md), storage cleanup rehearsal and activation |
+| Public calculators | Live phone and desktop Chrome checks passed for semester and cumulative GPA, final targets, extra credit and signup links. Both URLs appear in the sitemap | Monitor usage during beta |
+| Setup sharing | Hosted desktop login, private copying and revocation passed. Local phone-width checks cover repeat copies, limits and calendar dates | Complete hosted phone and exam checks before production rollout |
+| Pricing and referrals | Local Stripe events, pass expiry, referral cap and scan quota checks passed | Isolated Stripe checkout and webhook rehearsal, then coordinated activation |
+| Sprint 2 · Dec 27–Jan 10 | Prediction, moderation, search and cache code with offline tests | Verify paid service availability, staging behavior and provider rollout |
+| Sprint 3 · Jan 11–Feb 15 | Functions and queue code, catalog validation and local tests | Hosted queue and timer checks, approved data, deletion rehearsal and release |
+| iOS | Initial purchase, authentication and import work exists | Paused pending device and TestFlight work |
+| Launch and Imagine Cup | Architecture and launch plans documented | Jan 6–13 beta with 15–20 testers, Jan 19 classes, Jan 25 target of 100 registrations. Verify at least 10 qualifying services above $1 each and eligibility before Feb 28 submission |
+
+See [activation checklist](HUMAN_ACTION_ITEMS.md) for provider dependencies. Earlier entries below describe historical states.
+
+## Milestone history
+
 - PR #50 merged at 53b861c including GPA fixes 4e01978. Six tests and web TypeScript passed after moving two byte-identical generated iCloud duplicates outside the checkout.
 
 - Sprint 1 already implemented. Isolated rendering passed for trigger, upload, four-course limit and referral after the final slot. Verified Courses mounting and review flow in source. No paid scan.
@@ -89,6 +107,8 @@ Two regular Chrome profiles passed the hosted staging copy check. After the reci
 
 Fixed the double separator in the course heading when the professor is absent. Local Chrome passed with and without a professor, including repeat copy and revocation. Web TypeScript and all 33 unit tests passed. The browser test passed lint. Course detail lint still reports the same 16 errors and one warning as the previous revision.
 
+The deployed recipient copy showed the corrected course heading. The owner tab returned to login. The shared preview now formats dates in the recipient’s browser time zone. Local Chrome showed the same instant on April 14 in Pacific time and April 15 in Central time. Both copied exam dates matched the Pacific calendar after sign-in. The quota fixture locates SQL relative to its module so the API suite also runs from the service directory.
+
 ## Next
 
-Check the corrected heading after deployment. Use a separate fictional course for the remaining [hosted checks](HUMAN_ACTION_ITEMS.md) covering phone layout, exam dates, retry at the free limit and revocation with an open preview. Preserve both existing copies.
+Recheck owner sign-in before the remaining [hosted checks](HUMAN_ACTION_ITEMS.md). Use a separate fictional course for phone layout, midnight exam dates, retry at the free limit and revocation with an open preview. Preserve both existing courses. Keep paid integrations off during this rehearsal.

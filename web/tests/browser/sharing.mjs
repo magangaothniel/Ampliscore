@@ -9,11 +9,11 @@ test("classmates can preview and copy a setup privately, then revoke the link", 
   await db.query(`insert into assignments(course_id,category_id,user_id,name,grade,completed,due_date,is_exam)
     select $1,g.id,$2,a.title,a.score,a.score is not null,a.due,false
     from grade_categories g cross join (values
-      ('Private midterm',null,'2027-04-14 14:00Z'::timestamptz),
+      ('Private midterm',null,'2027-04-15 06:59Z'::timestamptz),
       ('Private homework',73,'2027-04-21 14:00Z'::timestamptz)
     ) a(title,score,due) where g.course_id=$1`, [course, owner]);
   const publisher = await student(browser, db, api, owner, 1440);
-  const visitor = await student(browser, db, api, recipient, 390);
+  const visitor = await student(browser, db, api, recipient, 390, "America/Los_Angeles");
   await publisher.goto(origin + "/login");
   await login(publisher, "owner@example.invalid");
   await publisher.goto(origin + "/courses/" + course);
@@ -30,6 +30,12 @@ test("classmates can preview and copy a setup privately, then revoke the link", 
   const link = await publish();
   await visitor.goto(link);
   await visitor.getByRole("link", { name: "Register free" }).waitFor();
+  // 06:59 UTC is the night before in California, but already the next day in Chicago.
+  const central = await student(browser, db, api, recipient, 390, "America/Chicago");
+  await central.goto(link);
+  await central.getByText("4/15/2027", { exact: true }).waitFor();
+  await central.context().close();
+  await visitor.getByText("4/14/2027", { exact: true }).waitFor();
   const preview = await visitor.locator("main").innerText();
   assert.match(preview, /Sample Algebra/);
   assert.match(preview, /4\/7\/2027/);
@@ -59,11 +65,27 @@ test("classmates can preview and copy a setup privately, then revoke the link", 
       from assignments where user_id=$1 order by due_date`, [recipient]);
     assert.deepEqual(rows, [
       { name: "Exam 1", grade: null, completed: false, is_exam: true, due: "2027-04-07 14:00" },
-      { name: "Exam 2", grade: null, completed: false, is_exam: true, due: "2027-04-14 14:00" },
+      { name: "Exam 2", grade: null, completed: false, is_exam: true, due: "2027-04-15 06:59" },
     ]);
     return visitor.url();
   }
   const copied = await copy();
+  await visitor.goto(origin + "/calendar");
+  await visitor.getByRole("button", { name: "Today", exact: true }).waitFor();
+  const months = await visitor.evaluate(() => {
+    const now = new Date();
+    return (2027 - now.getFullYear()) * 12 + 3 - now.getMonth();
+  });
+  const direction = months < 0 ? "Previous month" : "Next month";
+  for (let i = 0; i < Math.abs(months); i++) {
+    await visitor.getByRole("button", { name: direction }).click();
+  }
+  await visitor.getByRole("heading", { name: "April 2027" }).waitFor();
+  for (const [day, exam] of [[7, "Exam 1"], [14, "Exam 2"]]) {
+    const cell = visitor.locator("button").filter({ has: visitor.getByText("Exam: " + exam, { exact: true }) });
+    await cell.waitFor();
+    assert.equal(await cell.locator("span").first().innerText(), String(day));
+  }
   await db.query("insert into courses(user_id,name) select $1,'Other '||n from generate_series(1,3)n", [recipient]);
   await visitor.goto(link);
   assert.equal(await copy(), copied);
