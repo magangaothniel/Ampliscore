@@ -43,6 +43,8 @@
 
 - Added a [repeatable local sharing rehearsal](../web/tests/browser/README.md) for environments without hosted staging. Chrome passed the guest, second-tab login, copy, retry, revocation and course-limit flows with the actual migration in disposable PostgreSQL.
 
+- [Local Stripe integration](../web/tests/browser/README.md) passed with SDK-signed fictional events, the webhook handler and disposable PostgreSQL. Verified immediate and delayed grants, duplicate delivery, missing-profile retries, cancellation with and without remaining pass access, expiry and the used free scan limit. Supabase transport and cron scheduling were simulated. Web TypeScript, targeted lint, 27 web tests and both SQL suites passed.
+
 ## Next
 
-Connect the Stripe webhook tests to the access migration in disposable PGlite. Use synthetic events for immediate and delayed payment, duplicate delivery, expiry and cancellation. Keep hosted sharing and billing tests off production until staging is available. Review the revised Cloud Shell report’s `configurationReads` when available and verify deletion within 30 days of account closure, including recoverable copies. See [human action items](HUMAN_ACTION_ITEMS.md). Mobile work is paused.
+Exercise the Azure API quota client against the disposable access migration for reserve, release, retry and expiration without uploading files or calling Azure. Keep hosted sharing and billing tests off production until staging is available. Review the revised Cloud Shell report’s `configurationReads` when available and verify deletion within 30 days of account closure, including recoverable copies. See [human action items](HUMAN_ACTION_ITEMS.md). Mobile work is paused.

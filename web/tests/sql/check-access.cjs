@@ -3,7 +3,7 @@ const { PGlite } = require("@electric-sql/pglite");
 const { readFileSync } = require("node:fs");
 const read = file => readFileSync(file, "utf8");
 
-async function main() {
+async function withAccessDb(run) {
   const db = new PGlite();
   try {
     await db.exec(`
@@ -26,13 +26,19 @@ async function main() {
     `);
     await db.exec(read("web/src/lib/migrations/2026-09-04-pro-source.sql"));
     await db.exec(read("web/src/lib/migrations/2026-12-20-access.sql"));
-    await db.exec(read("web/tests/sql/access.sql"));
-    console.log("Pass, referral, expiry and free scan checks passed");
+    await run(db);
   } finally {
     await db.close();
   }
 }
-main().catch(error => {
-  console.error(error.message);
-  process.exitCode = 1;
-});
+module.exports = { withAccessDb };
+
+if (require.main === module) {
+  withAccessDb(async db => {
+    await db.exec(read("web/tests/sql/access.sql"));
+    console.log("Pass, referral, expiry and free scan checks passed");
+  }).catch(error => {
+    console.error(error.message);
+    process.exitCode = 1;
+  });
+}

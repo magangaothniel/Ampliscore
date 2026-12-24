@@ -1,8 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { compileFunction } from "node:vm";
-import ts from "typescript";
+import { loadStripeHandler } from "./stripe-handler.mjs";
 
 // Load the real route handlers without importing a provider SDK or reading
 // environment settings. All checkout, webhook and profile data is fictional.
@@ -57,16 +55,8 @@ function fixture(route, options = {}) {
     "@/lib/supabase-server": { createServerSupabaseClient: async () => db },
     "@supabase/supabase-js": { createClient: () => db },
   };
-  const source = readFileSync(new URL(`../src/app/api/stripe/${route}/route.ts`, import.meta.url), "utf8");
-  const { outputText } = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-  });
-  const exports = {};
-  compileFunction(outputText, ["require", "exports", "process"])(name => {
-    assert.ok(Object.hasOwn(modules, name), name);
-    return modules[name];
-  }, exports, { env });
-  const post = body => exports.POST(new Request("https://example.invalid", {
+  const handler = loadStripeHandler(route, modules, env);
+  const post = body => handler(new Request("https://example.invalid", {
     method: "POST", body: JSON.stringify(body),
   }));
   return { post, calls, profile };
