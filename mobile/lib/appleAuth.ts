@@ -1,4 +1,5 @@
 import { NATIVE_BUILD_READY } from './nativeFeatures'
+import { requireOptionalNativeModule } from 'expo-modules-core'
 import { Platform } from 'react-native'
 import { supabase } from './supabase'
 
@@ -21,7 +22,7 @@ let loadFailed = false
 function loadNative(): boolean {
   // The require itself can crash natively, so it must never run in a
   // binary that lacks the module. This check comes first, always.
-  if (!NATIVE_BUILD_READY) return false
+  if (!NATIVE_BUILD_READY || Platform.OS !== 'ios' || !requireOptionalNativeModule('ExpoAppleAuthentication')) return false
   if (AppleAuthentication) return true
   if (loadFailed) return false
   try {
@@ -90,7 +91,7 @@ export async function signInWithApple(): Promise<AppleSignInResult> {
 
   if (name && data.user) {
     try {
-      const { data: profile } = await supabase
+      const { data: profile, error: profileError } = await supabase
         .from('profiles')
         .select('full_name')
         .eq('id', data.user.id)
@@ -98,7 +99,7 @@ export async function signInWithApple(): Promise<AppleSignInResult> {
 
       // Only fill a blank. Never overwrite a name the student chose.
       const existing = String(profile?.full_name ?? '').trim()
-      if (!existing) {
+      if (!profileError && profile && !existing) {
         await supabase.from('profiles').update({ full_name: name }).eq('id', data.user.id)
       }
     } catch {

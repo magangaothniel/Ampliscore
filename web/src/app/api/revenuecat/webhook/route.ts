@@ -53,35 +53,37 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ received: true, skipped: "no app user id" });
   }
 
-  // Events scoped to a different entitlement (none exist today, but adding one
-  // later shouldn't silently revoke Pro).
-  const entitlements = event.entitlement_ids ?? [];
-  if (entitlements.length > 0 && !entitlements.includes(PRO_ENTITLEMENT)) {
-    return NextResponse.json({ received: true, skipped: "other entitlement" });
+  // Only subscription events for this entitlement can change Apple access.
+  // Turning off auto-renew leaves paid access in place until EXPIRATION.
+  if (!event.entitlement_ids?.includes(PRO_ENTITLEMENT) ||
+      (event.store && event.store !== "APP_STORE")) {
+    return NextResponse.json({ received: true, skipped: "other entitlement or store" });
   }
-
-  // Deciding on expiration rather than event type keeps CANCELLATION correct:
-  // auto-renew is off but the user paid through the end of the period, so Pro
-  // stays on until EXPIRATION actually arrives.
+  const expired = event.type === "EXPIRATION";
+  const grant = ["INITIAL_PURCHASE", "RENEWAL", "UNCANCELLATION", "SUBSCRIPTION_EXTENDED"].includes(event.type ?? "");
+  if (!expired && !grant) return NextResponse.json({ received: true });
   const expiresAt = event.expiration_at_ms;
-  const isPro = expiresAt == null || expiresAt > Date.now();
+  if (typeof expiresAt !== "number" || !Number.isFinite(expiresAt)) {
+    return NextResponse.json({ error: "Missing subscription expiry" }, { status: 400 });
+  }
+  if (expired !== (expiresAt <= Date.now())) return NextResponse.json({ received: true });
 
-  const supabase = getAdminClient();
-
-  if (isPro) {
-    await supabase
-      .from("profiles")
+  const profiles = getAdminClient().from("profiles");
+  if (grant) {
+    const { data, error } = await profiles
       .update({ is_pro: true, pro_source: "apple" })
-      .eq("id", userId);
+      .eq("id", userId)
+      .select("is_pro,pro_source")
+      .single();
+    if (error || !data?.is_pro || data.pro_source !== "apple") {
+      return NextResponse.json({ error: "Retry grant" }, { status: 503 });
+    }
   } else {
-    // Only revoke subscriptions that Apple granted. A user who also pays
-    // through Stripe (or a beta tester granted Pro by hand) must not lose
-    // access because their old Apple subscription lapsed.
-    await supabase
-      .from("profiles")
+    const { error } = await profiles
       .update({ is_pro: false, pro_source: null })
       .eq("id", userId)
       .eq("pro_source", "apple");
+    if (error) return NextResponse.json({ error: "Retry expiration" }, { status: 503 });
   }
 
   return NextResponse.json({ received: true });

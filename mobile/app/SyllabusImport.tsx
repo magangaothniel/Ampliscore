@@ -39,11 +39,15 @@ export default function SyllabusImport({full,upgrade,refresh}:{full:boolean;upgr
       try {
         const response=await fetch(endpoint,{method:'POST',body,signal:controller.signal,
           headers:{Authorization:'Bearer '+session.access_token}})
+        if (response.status===401) return Alert.alert('Your session expired. Sign in again.')
+        if (response.status===422) return Alert.alert('No readable text found. Choose a clearer copy.')
         if (response.status===402) return upgrade()
         if (response.status===409) return Alert.alert('A scan is in progress. Try again shortly.')
         if (!response.ok) throw Error()
         const {syllabus}=await response.json()
         if (!syllabus?.course || !Array.isArray(syllabus.categories) || !Array.isArray(syllabus.assignments)) throw Error()
+        const {data:current}=await supabase.auth.getSession()
+        if (current.session?.user.id!==session.user.id) return Alert.alert('Sign in with the account that started this scan.')
         setDraft({owner:session.user.id,id,data:syllabus})
       } finally {clearTimeout(timer)}
     } catch {Alert.alert('Could not import syllabus','Check your connection and try a clear PDF or image.')}
@@ -87,10 +91,10 @@ function Review({id,owner,data,close,refresh}:{id:string;owner:string;data:Parse
     try {
       const {data:{user}}=await supabase.auth.getUser()
       if (user?.id!==owner) return Alert.alert('Please sign in again.')
-      const {error}=await supabase.rpc('save_mobile_syllabus',{course_key:id,
+      const {data:savedId,error}=await supabase.rpc('save_mobile_syllabus',{course_key:id,
         draft:{name:name.trim(),code,professor,semester:term,year,credits:+credits,categories}})
       if (error?.message==='Course limit') return Alert.alert('Your free course slots are full.')
-      if (error) throw error
+      if (error || savedId!==id) throw Error()
       close()
       refresh()
       Alert.alert('Course imported','Your assignments are ready for scores.')

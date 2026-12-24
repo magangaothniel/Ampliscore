@@ -134,8 +134,14 @@ async function purchaseAccount() {
 async function confirmAccess(userId:string):Promise<PurchaseOutcome> {
   for (let attempt=0;attempt<6;attempt++) {
     if (attempt) await new Promise(resolve=>setTimeout(resolve,1000))
-    const {data}=await supabase.from('profiles').select('is_pro').eq('id',userId).maybeSingle()
-    if (data?.is_pro) return {status:'purchased'}
+    const {data}=await supabase.from('profiles').select('is_pro,pro_source').eq('id',userId).maybeSingle()
+    if (data?.is_pro && data.pro_source === 'apple') {
+      const {data:{session}} = await supabase.auth.getSession()
+      if (session?.user.id !== userId || await Purchases.getAppUserID() !== userId) {
+        return {status:'pending'}
+      }
+      return {status:'purchased'}
+    }
   }
   return {status:'pending'}
 }

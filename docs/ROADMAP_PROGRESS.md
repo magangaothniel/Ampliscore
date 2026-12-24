@@ -61,6 +61,8 @@
 
 - Sprint 3 local handlers passed five Functions tests including DST, cursor progress, queue draining, retry and campus ingestion. Web TypeScript, 28 tests including opt-out and delivery idempotency, JS type checking, shell syntax and offline catalog preflight passed. K-State import now rejects duplicate course terms and malformed counts, reads the checked blob version and retries transient failures. No hosted jobs or data writes.
 
+- Mobile readiness passed web and mobile TypeScript, 29 web tests, six mobile tests, a disposable PostgreSQL mobile save test and an offline iOS JS export without bytecode. Mobile reviews use the server moderation route. Apple sign-in checks module availability. Purchases require matching Apple profile access and account, with failed webhook writes requesting redelivery. Tested simulated cancellation, restore, account switching and missing native support. Repeat the migration check from the root with `NODE_PATH="$prefix/node_modules" node --experimental-strip-types --test mobile/tests/sql/import.mjs` using the browser test prefix.
+
 ## Next
 
-Complete mobile readiness checks, route professor reviews through the existing server endpoint and verify iOS account switching and purchase confirmation offline. Keep hosted sharing and billing tests off production until staging is available. Review the revised Cloud Shell report’s `configurationReads` when available and verify deletion within 30 days of account closure, including recoverable copies. See [human action items](HUMAN_ACTION_ITEMS.md). Mobile work is paused.
+Review the revised Cloud Shell report’s `configurationReads` and verify deletion within 30 days of account closure, including recoverable copies. Once separate staging exists, verify the reviewed migrations, sharing, billing and Azure jobs there. Test native features on a signed iOS build. See [human action items](HUMAN_ACTION_ITEMS.md).

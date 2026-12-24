@@ -16,3 +16,7 @@ test('import blocks unmatched categories, invalid dates and incomplete weights',
   assert.throws(()=>prepareRows(cats,[{...rows[0],date:'2027-02-30'}]))
   assert.throws(()=>prepareRows([{name:'Lab',weight:'50'}],rows))
 })
+
+test('ambiguous grading categories cannot silently misassign a score', () => {
+  assert.throws(() => prepareRows([{name:'Labs',weight:'50'},{name:' labs ',weight:'50'}],[]), /unique/)
+})

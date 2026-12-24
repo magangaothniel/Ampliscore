@@ -18,6 +18,9 @@ export function reviewRows(data:Parsed) {
 }
 
 export function prepareRows(categories:{name:string;weight:string}[], rows:ReturnType<typeof reviewRows>) {
+  if (new Set(categories.map(c=>normalize(c.name))).size !== categories.length) {
+    throw Error('Give each grading category a unique name.')
+  }
   const sum = categories.reduce((total,c)=>total+Number(c.weight),0)
   if (Math.abs(sum-100)>0.000001 || !Number.isFinite(sum) ||
       categories.some(c=>!c.name.trim() || !c.weight.trim() || +c.weight<0)) throw Error('Enter category weights totaling 100%.')

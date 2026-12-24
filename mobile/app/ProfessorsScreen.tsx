@@ -93,28 +93,33 @@ export default function ProfessorsScreen() {
   }
 
   async function submitRating() {
-    if (!profName.trim()) return Alert.alert('Missing field', 'Please enter professor name.')
+    if (saving) return
+    if (!profName.trim() || !university.trim()) return Alert.alert('Missing field', 'Enter a professor name and university.')
     setSaving(true)
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return
-    const { error } = await supabase.from('professor_ratings').insert({
-      user_id: user.id,
-      professor_name: profName.trim(),
-      university: university.trim(),
-      course_code: courseCode.trim(),
-      rating,
-      difficulty,
-      would_take_again: wouldTakeAgain,
-      review: review.trim(),
-      success_tips: successTips.trim(),
-    })
-    if (error) Alert.alert('Error', error.message)
-    else {
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session) return Alert.alert('Signed out', 'Please sign in again.')
+      const response = await fetch('https://ampliscore.app/api/ratings/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
+        body: JSON.stringify({
+          professor_name: profName.trim(), university: university.trim(), course_code: courseCode.trim(),
+          rating, difficulty, would_take_again: wouldTakeAgain,
+          review: review.trim(), success_tips: successTips.trim(),
+        }),
+      })
+      const result = await response.json()
+      if (!response.ok || !result.ok) {
+        return Alert.alert('Review not posted', result.error || 'Please try again.')
+      }
       setModalVisible(false)
       resetForm()
-      fetchRatings()
+      void fetchRatings()
+    } catch {
+      Alert.alert('Could not confirm review', 'Check your connection and recent reviews before retrying.')
+    } finally {
+      setSaving(false)
     }
-    setSaving(false)
   }
 
   async function submitReport() {
@@ -253,13 +258,13 @@ export default function ProfessorsScreen() {
           </View>
           <ScrollView contentContainerStyle={styles.modalBody} keyboardShouldPersistTaps="handled">
             <Text style={styles.label}>Professor name *</Text>
-            <TextInput style={styles.input} placeholder="e.g. Dr. Smith" placeholderTextColor="#C4B5FD" value={profName} onChangeText={setProfName} />
+            <TextInput style={styles.input} placeholder="e.g. Dr. Smith" placeholderTextColor="#C4B5FD" maxLength={100} value={profName} onChangeText={setProfName} />
 
-            <Text style={styles.label}>University</Text>
-            <TextInput style={styles.input} placeholder="e.g. Kansas State University" placeholderTextColor="#C4B5FD" value={university} onChangeText={setUniversity} />
+            <Text style={styles.label}>University *</Text>
+            <TextInput style={styles.input} placeholder="e.g. Kansas State University" placeholderTextColor="#C4B5FD" maxLength={120} value={university} onChangeText={setUniversity} />
 
             <Text style={styles.label}>Course code</Text>
-            <TextInput style={styles.input} placeholder="e.g. CS 101" placeholderTextColor="#C4B5FD" value={courseCode} onChangeText={setCourseCode} />
+            <TextInput style={styles.input} placeholder="e.g. CS 101" placeholderTextColor="#C4B5FD" maxLength={20} value={courseCode} onChangeText={setCourseCode} />
 
             <Text style={styles.label}>Overall rating</Text>
             <View style={styles.ratingRow}>
@@ -290,10 +295,10 @@ export default function ProfessorsScreen() {
             </View>
 
             <Text style={styles.label}>Review</Text>
-            <TextInput style={[styles.input, styles.commentInput]} placeholder="Share your experience..." placeholderTextColor="#C4B5FD" value={review} onChangeText={setReview} multiline numberOfLines={4} />
+            <TextInput style={[styles.input, styles.commentInput]} placeholder="Share your experience..." placeholderTextColor="#C4B5FD" maxLength={1500} value={review} onChangeText={setReview} multiline numberOfLines={4} />
 
             <Text style={styles.label}>How to succeed in this class</Text>
-            <TextInput style={[styles.input, styles.commentInput]} placeholder="Tips for future students..." placeholderTextColor="#C4B5FD" value={successTips} onChangeText={setSuccessTips} multiline numberOfLines={3} />
+            <TextInput style={[styles.input, styles.commentInput]} placeholder="Tips for future students..." placeholderTextColor="#C4B5FD" maxLength={800} value={successTips} onChangeText={setSuccessTips} multiline numberOfLines={3} />
 
             <TouchableOpacity style={[styles.saveBtn, saving && { opacity: 0.6 }]} onPress={submitRating} disabled={saving}>
               {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveBtnText}>Submit rating</Text>}
