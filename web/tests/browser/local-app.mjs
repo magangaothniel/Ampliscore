@@ -141,14 +141,23 @@ async function login(page, email) {
 
 async function setup(t) {
   const db = await createSharingDatabase();
-  t.after(() => db.close());
+  let browser;
+  t.after(async () => {
+    try {
+      for (const context of browser?.contexts() ?? []) {
+        await context.unrouteAll({ behavior: "wait" });
+      }
+      await browser?.close();
+    } finally {
+      await db.close();
+    }
+  });
   await seed(db);
   const api = await previewServer(t, db);
   await startApp(t, api);
-  const browser = await chromium.launch({
+  browser = await chromium.launch({
     channel: "chrome", headless: true, args: ["--disable-background-networking", "--disable-gpu"],
   });
-  t.after(() => browser.close());
   return { db, api, browser };
 }
 

@@ -6,7 +6,7 @@ test("syllabus errors offer the right recovery on a phone", { timeout: 180000 },
   const { db, api, browser } = await setup(t);
   const page = await student(browser, db, api, owner, 390);
   const scans = [];
-  const statuses = [409, 500, 422, 200, "offline", 402];
+  const statuses = [409, 500, 422, 200, "offline", 402, 401, 200];
   await page.route(api + "/v1/syllabus/parse", route => {
     const request = route.request();
     scans.push(request.postDataBuffer().toString());
@@ -34,6 +34,16 @@ test("syllabus errors offer the right recovery on a phone", { timeout: 180000 },
     name, mimeType: "application/pdf", buffer: Buffer.from("fictional-" + name),
   });
   await open.click();
+  for (const [mimeType, size, message] of [
+    ["text/plain", 1, /Choose a PDF/], ["application/pdf", 0, /nonempty/],
+    ["application/pdf", 15 * 1024 * 1024 + 1, /nonempty/],
+  ]) {
+    await dialog.locator('input[type="file"]').setInputFiles({
+      name: "invalid", mimeType, buffer: Buffer.alloc(size),
+    });
+    await dialog.getByRole("alert").filter({ hasText: message }).waitFor();
+  }
+  assert.equal(scans.length, 0);
   await choose("first.pdf");
   await dialog.getByRole("alert").filter({ hasText: /already underway/ }).waitFor();
   await retry.click();
@@ -67,6 +77,49 @@ test("syllabus errors offer the right recovery on a phone", { timeout: 180000 },
   assert.equal(await dialog.getByRole("link", { name: "Upgrade to Pro" }).getAttribute("href"), "/upgrade");
   assert.equal(scans.length, 6);
   assert.equal(await dialog.evaluate(el => el.scrollWidth - el.clientWidth), 0);
+  await dialog.getByRole("button", { name: "Close import" }).click();
+  await open.click();
+  await choose("expired.pdf");
+  await dialog.getByRole("alert").filter({ hasText: /session expired/ }).waitFor();
+  assert.equal(await retry.count(), 0);
+  await choose("uncertain.pdf");
+  await dialog.getByRole("heading", { name: "Review syllabus" }).waitFor();
+  const mutations = [];
+  await page.route(api + "/rest/v1/**", route => {
+    const req = route.request();
+    if (!["POST", "DELETE"].includes(req.method())) return route.fallback();
+    const table = new URL(req.url()).pathname.split("/").pop();
+    mutations.push(req.method() + " " + table);
+    return route.fulfill({
+      headers: { "access-control-allow-origin": origin },
+      status: table === "grade_categories" ? 400 : 200, json: [],
+    });
+  });
+  await dialog.getByRole("button", { name: "Import course" }).click();
+  await dialog.getByRole("alert").filter({ hasText: /Check My courses/ }).waitFor();
+  assert.deepEqual(mutations, ["POST courses", "POST grade_categories", "DELETE courses"]);
+  assert.equal(await dialog.getByRole("button", { name: "Import course" }).count(), 0);
+  assert.equal(scans.length, 8);
+  await dialog.getByRole("button", { name: "Close import" }).click();
+  await open.click();
+  await page.route(api + "/v1/syllabus/parse", route => route.fulfill({
+    json: { ok: true }, headers: { "access-control-allow-origin": origin },
+  }));
+  await choose("missing.pdf");
+  await dialog.getByRole("alert").filter({ hasText: /No syllabus found/ }).waitFor();
+
+  // Keep the fake parser pending until cancellation or the two-minute deadline.
+  await page.route(api + "/v1/syllabus/parse", () => {});
+  await choose("cancel.pdf");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await dialog.waitFor({ state: "hidden" });
+  await open.click();
+  await page.clock.install();
+  await choose("timeout.pdf");
+  await dialog.getByRole("button", { name: "Cancel" }).waitFor();
+  await page.clock.fastForward(121000);
+  await dialog.getByRole("alert").filter({ hasText: /timed out/ }).waitFor();
+  assert.equal(await retry.count(), 0);
 });
 
 // Fail the first assignment insert after the course and category are written.
@@ -74,14 +127,18 @@ test("syllabus errors offer the right recovery on a phone", { timeout: 180000 },
 async function verifySaveRetry(page, api, dialog) {
   const writes = [];
   let fail = true;
+  let countChecks = 0;
+  let rejectCourse = true;
   await page.route(api + "/rest/v1/**", route => {
     const req = route.request();
     const url = new URL(req.url());
     const table = url.pathname.split("/").pop();
     const headers = { "access-control-allow-origin": origin };
     if (req.method() === "HEAD" && table === "courses") {
+      countChecks++;
+      if (countChecks === 1) return route.fulfill({ headers, status: 200 });
       return route.fulfill({ headers: {
-        ...headers, "access-control-expose-headers": "Content-Range", "content-range": "0-0/1",
+        ...headers, "access-control-expose-headers": "Content-Range", "content-range": countChecks === 2 ? "0-3/4" : "0-0/1",
       } });
     }
     if (req.method() === "DELETE") {
@@ -89,6 +146,10 @@ async function verifySaveRetry(page, api, dialog) {
       return route.fulfill({ headers, json: [{ id: writes[0].data.id }] });
     }
     if (req.method() !== "POST") return route.fallback();
+    if (table === "courses" && rejectCourse) {
+      rejectCourse = false;
+      return route.fulfill({ headers, status: 400, json: { message: "Course rejected" } });
+    }
     writes.push({ table, data: req.postDataJSON() });
     if (table === "assignments" && fail) {
       fail = false;
@@ -99,6 +160,16 @@ async function verifySaveRetry(page, api, dialog) {
   const name = dialog.getByLabel("Course name");
   await name.fill("Biology lab");
   const save = dialog.getByRole("button", { name: "Import course" });
+  await save.click();
+  await dialog.getByRole("alert").filter({ hasText: /verify course slots/ }).waitFor();
+  await save.click();
+  await dialog.getByRole("alert").filter({ hasText: /free course slots/ }).waitFor();
+  assert.equal(await dialog.getByRole("link", { name: /Upgrade to Pro/ }).getAttribute("target"), "_blank");
+  assert.equal(await name.inputValue(), "Biology lab");
+  assert.equal(rejectCourse, true);
+  await save.click();
+  await dialog.getByRole("alert").filter({ hasText: /save your course/ }).waitFor();
+  assert.equal(writes.length, 0);
   await save.click();
   await dialog.getByRole("alert").filter({ hasText: /incomplete course was removed/ }).waitFor();
   assert.equal(await name.inputValue(), "Biology lab");

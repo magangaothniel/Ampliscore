@@ -197,7 +197,8 @@ export default function SyllabusImport(props: Props) {
   }
 
   async function save() {
-    if (!draft || saving || uncertain || props.slotsLeft <= 0) return;
+    if (!draft || saving || uncertain) return;
+    setFull(false);
     setSaving(true);
     setError("");
     try {
@@ -249,13 +250,21 @@ export default function SyllabusImport(props: Props) {
         ) : quotaUsed ? (
           <div className="space-y-3"><p>You’ve used your free syllabus scan. You can still add courses manually.</p>
             <Link href="/upgrade" className={primary}>Upgrade to Pro</Link></div>
-        ) : full || props.slotsLeft <= 0 ? (
+        ) : draft ? (
+          <>
+            {(full || props.slotsLeft <= 0) && (
+              <div className="mb-4 space-y-2 rounded-xl bg-purple-50 p-4" role="alert">
+                <p>All {props.freeLimit} free course slots are in use. Keep this window open to save your edits. Free a slot or upgrade in another tab, then select Import course again.</p>
+                <Link href="/upgrade" target="_blank" rel="noopener noreferrer" className={primary}>Upgrade to Pro (new tab)</Link>
+              </div>
+            )}
+            <Review draft={draft} update={setDraft} saving={saving} save={save} error={error} />
+          </>
+        ) : props.slotsLeft <= 0 ? (
           <div className="space-y-3 rounded-xl bg-purple-50 p-5">
             <h3 className={heading}>All {props.freeLimit} free course slots are in use</h3>
             <Link href="/upgrade" className={primary}>Upgrade to Pro</Link>
           </div>
-        ) : draft ? (
-          <Review draft={draft} update={setDraft} saving={saving} save={save} error={error} />
         ) : processing ? (
           <div role="status" className="space-y-4 py-6">
             <p className={heading}>Azure AI is reading your file</p>

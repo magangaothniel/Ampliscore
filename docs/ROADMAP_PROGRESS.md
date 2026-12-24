@@ -53,6 +53,8 @@
 
 - Phone Chrome passed an intercepted assignment insert failure followed by a successful save. Verified cleanup filters, retained course edits, category and ungraded assignment links, the referral prompt and no second scan. Web TypeScript and targeted lint passed. No live database writes.
 
+- Import recovery passed in phone Chrome. A newly full account keeps its edited review and can retry after freeing a slot or upgrading in a separate tab. Covered missing counts, rejected course, category and assignment writes, unconfirmed cleanup, invalid files, expired session, missing preview, cancellation, timeout and retry. Sharing, web TypeScript, targeted lint and 27 unit tests passed. Chrome used installed Next 16.2.6 while the lockfile specified 16.3.1.
+
 ## Next
 
-Check the import flow when cleanup cannot be confirmed and when another tab fills the last free course slot before save. Simulate both cases locally. Keep hosted sharing and billing tests off production until staging is available. Review the revised Cloud Shell report’s `configurationReads` when available and verify deletion within 30 days of account closure, including recoverable copies. See [human action items](HUMAN_ACTION_ITEMS.md). Mobile work is paused.
+Verify compatible updates for the eight open GitHub alerts in web and mobile on macOS 11.7.11. Then verify Sprint 2, Sprint 3 and mobile readiness. Keep hosted sharing and billing tests off production until staging is available. Review the revised Cloud Shell report’s `configurationReads` when available and verify deletion within 30 days of account closure, including recoverable copies. See [human action items](HUMAN_ACTION_ITEMS.md). Mobile work is paused.
