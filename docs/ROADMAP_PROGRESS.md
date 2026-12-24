@@ -59,6 +59,8 @@
 
 - GitHub returned zero open critical alerts after 6382138. Sprint 2 checks covered disabled services, throttling, stale Redis entries, fallback, autocomplete and rejecting incomplete moderation responses. Sidecar TypeScript and seven tests passed. Search seed validation accepted a fictional directory and rejected unexpected fields without network access. No Azure services activated.
 
+- Sprint 3 local handlers passed five Functions tests including DST, cursor progress, queue draining, retry and campus ingestion. Web TypeScript, 28 tests including opt-out and delivery idempotency, JS type checking, shell syntax and offline catalog preflight passed. K-State import now rejects duplicate course terms and malformed counts, reads the checked blob version and retries transient failures. No hosted jobs or data writes.
+
 ## Next
 
-Exercise Sprint 3 scheduled handlers and campus data ingestion offline, then route mobile reviews through the web moderation endpoint and verify native readiness. Keep hosted sharing and billing tests off production until staging is available. Review the revised Cloud Shell report’s `configurationReads` when available and verify deletion within 30 days of account closure, including recoverable copies. See [human action items](HUMAN_ACTION_ITEMS.md). Mobile work is paused.
+Complete mobile readiness checks, route professor reviews through the existing server endpoint and verify iOS account switching and purchase confirmation offline. Keep hosted sharing and billing tests off production until staging is available. Review the revised Cloud Shell report’s `configurationReads` when available and verify deletion within 30 days of account closure, including recoverable copies. See [human action items](HUMAN_ACTION_ITEMS.md). Mobile work is paused.
