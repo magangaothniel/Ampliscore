@@ -3,26 +3,6 @@ import { passesEnabled } from "@/lib/planAccess";
 import { useState } from "react";
 import Link from "next/link";
 
-function Logo() {
-  return (
-    <svg aria-hidden="true" width="32" height="32" viewBox="0 0 64 64" fill="none">
-      <defs>
-        <linearGradient id="capG_upgrade" gradientUnits="userSpaceOnUse" x1="0" y1="64" x2="64" y2="0">
-          <stop offset="0" stopColor="#5B21B6" />
-          <stop offset="1" stopColor="#7C3AED" />
-        </linearGradient>
-      </defs>
-      <rect width="64" height="64" rx="16" fill="#EDE9FE" />
-      <g transform="translate(32,34) scale(0.78) translate(-32,-29)">
-        <path d="M32 11 L59 23.5 L32 36 L5 23.5 Z" stroke="url(#capG_upgrade)" strokeWidth="4.6" strokeLinejoin="round" />
-        <path d="M16.5 29 L16.5 41.5 C16.5 46.8 47.5 46.8 47.5 41.5 L47.5 29" stroke="url(#capG_upgrade)" strokeWidth="4.6" strokeLinecap="round" />
-        <path d="M59 23.5 L59 43" stroke="url(#capG_upgrade)" strokeWidth="5.5" strokeLinecap="round" />
-        <circle cx="59" cy="45.6" r="4.9" fill="#7C3AED" />
-      </g>
-    </svg>
-  );
-}
-
 const FREE_FEATURES = [
   "Track up to 4 courses",
   "Weighted grades and real-time GPA",
@@ -38,6 +18,8 @@ const PRO_FEATURES = [
 ];
 
 export default function UpgradePage() {
+  const staging = process.env.ISOLATED_STAGING === "true";
+  const unavailable = staging && process.env.STAGING_BILLING_ENABLED !== "true";
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -59,6 +41,11 @@ export default function UpgradePage() {
     <main className="min-h-screen bg-brand-50">
 
       <div className="max-w-5xl mx-auto px-6 py-12">
+        {staging && (
+          <p role="status" className="mb-6 rounded-xl bg-white p-4 text-center font-medium text-ink-900">
+            {unavailable ? "Checkout is disabled on staging." : "Stripe test mode. Use test cards only."}
+          </p>
+        )}
         <div className="text-center mb-12">
           <div className="inline-flex items-center gap-2 bg-purple-100 text-brand-700 text-xs font-medium px-4 py-2 rounded-full mb-4">
             ⚡ Upgrade to Pro
@@ -100,13 +87,13 @@ export default function UpgradePage() {
               ))}
             </div>
             {error && <div className="bg-red-100 text-bad text-xs px-3 py-2 rounded-xl mb-3">{error}</div>}
-            <button onClick={() => handleUpgrade("monthly")} disabled={loading}
+            <button onClick={() => handleUpgrade("monthly")} disabled={loading || unavailable}
               className="w-full bg-white text-brand-700 py-3 rounded-xl text-sm font-medium hover:bg-brand-50 transition-colors disabled:opacity-50">
               {loading ? "Redirecting to checkout..." : "Upgrade to Pro — $4.99/mo"}
             </button>
             {passesEnabled && <div className="mt-3 space-y-3 text-sm text-white">
-              <button className="w-full rounded-xl border p-3" disabled={loading} onClick={() => handleUpgrade("semester")}>Semester Pass · $12.99 once for 4 months</button>
-              <button className="w-full rounded-xl border p-3" disabled={loading} onClick={() => handleUpgrade("annual")}>Annual Pass · $24.99/year</button>
+              <button className="w-full rounded-xl border p-3" disabled={loading || unavailable} onClick={() => handleUpgrade("semester")}>Semester Pass · $12.99 once for 4 months</button>
+              <button className="w-full rounded-xl border p-3" disabled={loading || unavailable} onClick={() => handleUpgrade("annual")}>Annual Pass · $24.99/year</button>
             </div>}
             <p className="text-xs text-white text-center mt-3">{passesEnabled ? "Monthly and annual plans renew until canceled. The Semester Pass ends after four months." : "Renews monthly until canceled."}</p>
           </div>

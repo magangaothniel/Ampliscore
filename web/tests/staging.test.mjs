@@ -61,3 +61,44 @@ test("auth callback stays on the deployment origin", async () => {
     assert.equal(res.headers.get("location"), origin + (next === "/courses" ? "/courses" : "/dashboard"));
   }
 });
+
+const origin = "https://ampliscore-staging.vercel.app";
+const rehearsal = {
+  AMPLISCORE_STAGING: "true", STAGING_STRIPE_TEST_MODE: "true", NEXT_PUBLIC_APP_URL: origin,
+  NEXT_PUBLIC_PASSES: "true", STAGING_STRIPE_SECRET_KEY: "sk_test_fixture",
+  STAGING_STRIPE_WEBHOOK_SECRET: "whsec_fixture", STAGING_SUPABASE_ADMIN_KEY: "fixture-admin",
+  STRIPE_PRICE_ID: "price_month", STRIPE_SEMESTER_PRICE_ID: "price_term", STRIPE_ANNUAL_PRICE_ID: "price_year",
+};
+
+test("billing requires explicit isolated staging, test credentials and three plans", async () => {
+  for (const invalid of [
+    { AMPLISCORE_STAGING: "false" }, { NEXT_PUBLIC_SUPABASE_URL: live },
+    { NEXT_PUBLIC_APP_URL: "https://ampliscore.app" }, { STAGING_STRIPE_SECRET_KEY: "sk_live_fixture" },
+    { STRIPE_WEBHOOK_SECRET: "whsec_fixture" }, { STAGING_STRIPE_WEBHOOK_SECRET: "" },
+    { STAGING_SUPABASE_ADMIN_KEY: "" }, { STRIPE_PRICE_ID: "price_year" }, { NEXT_PUBLIC_PASSES: "false" },
+  ]) await assert.rejects(buildConfig({ ...rehearsal, ...invalid }), /Stripe rehearsal|separate hosted|Remove/);
+  const { env } = await buildConfig(rehearsal);
+  assert.equal(env.STAGING_BILLING_ENABLED, "true");
+  assert.doesNotMatch(JSON.stringify(env), /fixture/);
+});
+
+test("staging only permits checkout and webhook POSTs on the designated domain during rehearsal", async () => {
+  const previous = process.env;
+  try {
+    for (const enabled of [false, true]) {
+      process.env = (await buildConfig(enabled ? rehearsal : {})).env;
+      for (const route of ["checkout", "webhook"]) {
+        const url = origin + "/api/stripe/" + route;
+        assert.equal(proxy(new Request(url, { method: "POST" }))?.status, enabled ? undefined : 404);
+        assert.equal(proxy(new Request(url)).status, 404);
+        assert.equal(proxy(new Request(url.replace(origin, "https://preview.example"), { method: "POST" })).status, 404);
+      }
+      const { crons } = JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url)));
+      for (const path of ["/beta.html", "/api/stripe/portal", "/api/stripe/checkout/extra", ...crons.map(job => job.path)]) {
+        assert.equal(proxy(new Request(origin + path, { method: "POST" })).status, 404);
+      }
+    }
+  } finally {
+    process.env = previous;
+  }
+});

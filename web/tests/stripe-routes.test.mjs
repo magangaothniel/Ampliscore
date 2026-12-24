@@ -152,3 +152,32 @@ test("expanded Stripe customer records preserve the customer ID on grant and can
   await post(event({ customer }, "customer.subscription.deleted"));
   assert.equal(profile.is_pro, false);
 });
+
+test("staging handlers stay closed without test mode and a test key", async () => {
+  for (const route of ["checkout", "webhook"]) {
+    for (const override of [{ STAGING_BILLING_ENABLED: "false" }, { STAGING_STRIPE_SECRET_KEY: "sk_live_fixture" }]) {
+      const { post, calls } = fixture(route, { env: {
+        ISOLATED_STAGING: "true", STAGING_BILLING_ENABLED: "true", STAGING_STRIPE_SECRET_KEY: "sk_test_fixture", ...override,
+      } });
+      assert.equal((await post(event(annual))).status, 404);
+      assert.deepEqual(calls, []);
+    }
+  }
+});
+
+test("staging checkout returns to staging and only explicit test events grant access", async () => {
+  const env = { ISOLATED_STAGING: "true", STAGING_BILLING_ENABLED: "true",
+    STAGING_STRIPE_SECRET_KEY: "sk_test_fixture", NEXT_PUBLIC_APP_URL: "https://ampliscore-staging.vercel.app" };
+  const checkout = fixture("checkout", { env });
+  assert.equal((await checkout.post({ plan: "semester" })).status, 200);
+  for (const url of [checkout.calls[0].success_url, checkout.calls[0].cancel_url]) {
+    assert.equal(new URL(url).origin, env.NEXT_PUBLIC_APP_URL);
+  }
+  const { post, calls, profile } = fixture("webhook", { env });
+  for (const livemode of [true, undefined]) {
+    assert.equal((await post({ ...event(annual), livemode })).status, 400);
+  }
+  assert.deepEqual(calls, []);
+  assert.equal((await post({ ...event(annual), livemode: false })).status, 200);
+  assert.equal(profile.is_pro, true);
+});

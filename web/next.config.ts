@@ -12,8 +12,25 @@ if (staging) {
     throw new Error("Staging requires a separate hosted Supabase project and public key.");
   }
   for (const name of ["CRON_SECRET", "SUPABASE_SERVICE_ROLE_KEY", "RESEND_API_KEY",
-    "STRIPE_SECRET_KEY", "AMPLISCORE_INTERNAL_KEY", "NEXT_PUBLIC_AZURE_API_URL"]) {
+    "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "AMPLISCORE_INTERNAL_KEY", "NEXT_PUBLIC_AZURE_API_URL"]) {
     if (process.env[name]) throw new Error(`Remove ${name} for isolated staging.`);
+  }
+}
+const testBilling = process.env.STAGING_STRIPE_TEST_MODE === "true";
+if (testBilling) {
+  if (!staging || process.env.AMPLISCORE_STAGING !== "true" ||
+      process.env.NEXT_PUBLIC_APP_URL !== "https://ampliscore-staging.vercel.app") {
+    throw new Error("Stripe rehearsal requires the isolated staging project and its canonical app URL.");
+  }
+  if (!process.env.STAGING_STRIPE_SECRET_KEY?.startsWith("sk_test_") ||
+      !process.env.STAGING_STRIPE_WEBHOOK_SECRET?.startsWith("whsec_") ||
+      !process.env.STAGING_SUPABASE_ADMIN_KEY?.trim()) {
+    throw new Error("Stripe rehearsal requires separate staging credentials and a test key.");
+  }
+  const prices = [process.env.STRIPE_PRICE_ID, process.env.STRIPE_SEMESTER_PRICE_ID, process.env.STRIPE_ANNUAL_PRICE_ID];
+  if (process.env.NEXT_PUBLIC_PASSES !== "true" || !prices.every(id => id?.startsWith("price_")) ||
+      new Set(prices).size !== prices.length) {
+    throw new Error("Stripe rehearsal requires passes and three distinct test price IDs.");
   }
 }
 const realtime = SUPABASE.replace(/^http/, "ws");
@@ -44,7 +61,11 @@ const csp = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  env: { ISOLATED_STAGING: String(staging), NEXT_PUBLIC_AZURE_API_URL: azureApi },
+  env: {
+    ISOLATED_STAGING: String(staging),
+    STAGING_BILLING_ENABLED: String(testBilling),
+    NEXT_PUBLIC_AZURE_API_URL: azureApi,
+  },
 
   async redirects() {
     return [

@@ -8,7 +8,7 @@
 | Sprint 1 · import and grades | Five hosted fictional previews, four saved courses, 12 assignments and GPA persistence. All authorized scans used | [January 5 demo](DEMO.md), storage cleanup rehearsal and activation |
 | Public calculators | Live phone and desktop Chrome checks passed for semester and cumulative GPA, final targets, extra credit and signup links. Both URLs appear in the sitemap | Monitor usage during beta |
 | Setup sharing | Hosted desktop login, private copying and revocation passed. Local phone-width checks cover repeat copies, limits and calendar dates | Complete hosted phone and exam checks before production rollout |
-| Pricing and referrals | Local Stripe events, pass expiry, referral cap and scan quota checks passed | Isolated Stripe checkout and webhook rehearsal, then coordinated activation |
+| Pricing and referrals | Local Stripe events, pass expiry, referral cap and scan quota checks passed | [Hosted sandbox rehearsal](STRIPE_STAGING.md), then coordinated activation |
 | Sprint 2 · Dec 27–Jan 10 | Prediction, moderation, search and cache code with offline tests | Verify paid service availability, staging behavior and provider rollout |
 | Sprint 3 · Jan 11–Feb 15 | Functions and queue code, catalog validation and local tests | Hosted queue and timer checks, approved data, deletion rehearsal and release |
 | iOS | Initial purchase, authentication and import work exists | Paused pending device and TestFlight work |
@@ -109,6 +109,8 @@ Fixed the double separator in the course heading when the professor is absent. L
 
 The deployed recipient copy showed the corrected course heading. The owner tab returned to login. The shared preview now formats dates in the recipient’s browser time zone. Local Chrome showed the same instant on April 14 in Pacific time and April 15 in Central time. Both copied exam dates matched the Pacific calendar after sign-in. The quota fixture locates SQL relative to its module so the API suite also runs from the service directory.
 
+Added optional staging Stripe checkout and webhook support. The rehearsal is disabled by default. A fictional build generated 61 pages. All 100 static browser assets were free of the fictional server credential markers. The upgrade page rendered the test banner. Off-domain checkout and webhook requests, billing portal and digest cron returned 404 on loopback. All 37 web tests and two local Stripe database tests passed, including a duplicate test delivery, wrong signing key and live-mode event rejection on staging. Hosted sandbox checkout remains unverified.
+
 ## Next
 
-Recheck owner sign-in before the remaining [hosted checks](HUMAN_ACTION_ITEMS.md). Use a separate fictional course for phone layout, midnight exam dates, retry at the free limit and revocation with an open preview. Preserve both existing courses. Keep paid integrations off during this rehearsal.
+Follow the [Stripe sandbox rehearsal](STRIPE_STAGING.md) when provider setup is authorized. Recheck owner sign-in before the remaining [hosted checks](HUMAN_ACTION_ITEMS.md). Use a separate fictional course for phone layout, midnight exam dates, retry at the free limit and revocation with an open preview. Preserve both existing courses. Keep paid integrations off during this rehearsal.

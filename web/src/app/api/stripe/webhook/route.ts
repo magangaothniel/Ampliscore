@@ -2,23 +2,32 @@ import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "sk_test_build_placeholder");
+const staging = process.env.ISOLATED_STAGING === "true";
+const key = staging ? process.env.STAGING_STRIPE_SECRET_KEY : process.env.STRIPE_SECRET_KEY;
+const stripe = new Stripe(key || "sk_test_build_placeholder");
 
 function getAdminClient() {
   return createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    staging ? process.env.STAGING_SUPABASE_ADMIN_KEY! : process.env.SUPABASE_SERVICE_ROLE_KEY!,
     { auth: { autoRefreshToken: false, persistSession: false } }
   );
 }
 
 export async function POST(req: NextRequest) {
+  if (staging && (process.env.STAGING_BILLING_ENABLED !== "true" || !key?.startsWith("sk_test_"))) {
+    return new Response(null, { status: 404 });
+  }
   const body = await req.text();
   const sig = req.headers.get("stripe-signature")!;
 
   let event: Stripe.Event;
   try {
-    event = stripe.webhooks.constructEvent(body, sig, process.env.STRIPE_WEBHOOK_SECRET!);
+    const secret = staging ? process.env.STAGING_STRIPE_WEBHOOK_SECRET : process.env.STRIPE_WEBHOOK_SECRET;
+    event = stripe.webhooks.constructEvent(body, sig, secret!);
+    if (staging && event.livemode !== false) {
+      return NextResponse.json({ error: "Expected a test event" }, { status: 400 });
+    }
   } catch {
     return NextResponse.json({ error: "Invalid webhook" }, { status: 400 });
   }

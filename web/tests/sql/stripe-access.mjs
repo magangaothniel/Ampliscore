@@ -145,3 +145,43 @@ test("signed Stripe deliveries drive the migrated pass and subscription lifecycl
   await cancel(delayed);
   await access(delayed, null);
 }));
+
+test("isolated staging processes only test deliveries signed for its own endpoint", () => withAccessDb(async db => {
+  const student = randomUUID();
+  await db.query("insert into profiles(id) values ($1)", [student]);
+  const secret = "whsec_" + randomUUID();
+  const env = {
+    ISOLATED_STAGING: "true", STAGING_BILLING_ENABLED: "true",
+    STAGING_STRIPE_SECRET_KEY: "sk_test_fixture", STAGING_STRIPE_WEBHOOK_SECRET: secret,
+    NEXT_PUBLIC_SUPABASE_URL: "https://fictional.supabase.co", STAGING_SUPABASE_ADMIN_KEY: randomUUID(),
+  };
+  let connections = 0;
+  const post = loadStripeHandler("webhook", {
+    stripe: Stripe, "next/server": { NextResponse: Response },
+    "@supabase/supabase-js": { createClient(url, key) {
+      assert.equal(url, env.NEXT_PUBLIC_SUPABASE_URL);
+      assert.equal(key, env.STAGING_SUPABASE_ADMIN_KEY);
+      connections++;
+      return transport(db);
+    } },
+  }, env);
+  async function deliver(livemode, signingSecret) {
+    const body = JSON.stringify({ type: "checkout.session.completed", livemode,
+      created: Math.floor(Date.now() / 1000), data: { object: {
+        mode: "payment", id: "test-receipt", payment_status: "paid", metadata: { userId: student, plan: "semester" },
+      } } });
+    const signature = Stripe.webhooks.generateTestHeaderString({ payload: body, secret: signingSecret });
+    return post(new Request("https://ampliscore-staging.vercel.app/api/stripe/webhook", {
+      method: "POST", body, headers: { "stripe-signature": signature },
+    }));
+  }
+  await db.exec("set role service_role");
+  assert.equal((await deliver(false, randomUUID())).status, 400);
+  assert.equal((await deliver(true, secret)).status, 400);
+  assert.equal(connections, 0);
+  assert.equal((await deliver(false, secret)).status, 200);
+  assert.equal((await deliver(false, secret)).status, 200);
+  await db.exec("reset role");
+  assert.deepEqual((await db.query("select is_pro,pro_source from profiles")).rows, [{is_pro:true,pro_source:"timed"}]);
+  assert.equal((await db.query("select count(*)::int as n from timed_passes")).rows[0].n, 1);
+}));
