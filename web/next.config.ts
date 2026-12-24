@@ -1,11 +1,27 @@
 import type { NextConfig } from "next";
 
-const azureApi = process.env.NEXT_PUBLIC_AZURE_API_URL?.trim() ||
+const productionDb = "https://zykldxurxazvcatvfxkd.supabase.co";
+const db = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+const SUPABASE = db ? new URL(db).origin : productionDb;
+// A separate Vercel project's main branch is also labeled "production".
+const staging = process.env.AMPLISCORE_STAGING === "true" ||
+  Boolean(process.env.VERCEL && db && SUPABASE !== productionDb);
+if (staging) {
+  if (!db || SUPABASE === productionDb || !/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(SUPABASE) ||
+      !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim()) {
+    throw new Error("Staging requires a separate hosted Supabase project and public key.");
+  }
+  for (const name of ["CRON_SECRET", "SUPABASE_SERVICE_ROLE_KEY", "RESEND_API_KEY",
+    "STRIPE_SECRET_KEY", "AMPLISCORE_INTERNAL_KEY", "NEXT_PUBLIC_AZURE_API_URL"]) {
+    if (process.env[name]) throw new Error(`Remove ${name} for isolated staging.`);
+  }
+}
+const realtime = SUPABASE.replace(/^http/, "ws");
+const azureApi = staging ? "" : process.env.NEXT_PUBLIC_AZURE_API_URL?.trim() ||
   (process.env.VERCEL_ENV === "production"
     ? "https://ca-ampliscore-api.delightfulmoss-f563e496.centralus.azurecontainerapps.io"
     : "");
 const azureOrigin = azureApi ? new URL(azureApi).origin : "";
-const SUPABASE = "https://zykldxurxazvcatvfxkd.supabase.co";
 
 // Scripts stay 'unsafe-inline' because Next injects inline hydration scripts.
 // Locking that down needs nonces and middleware, which is a bigger change than
@@ -17,7 +33,7 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob: https://lh3.googleusercontent.com ${SUPABASE}`,
   "font-src 'self' data:",
-  `connect-src 'self' ${SUPABASE} ${azureOrigin} wss://zykldxurxazvcatvfxkd.supabase.co https://api.anthropic.com https://api.stripe.com`,
+  `connect-src 'self' ${SUPABASE} ${azureOrigin} ${realtime} ${staging ? "" : "https://api.anthropic.com https://api.stripe.com"}`,
   "frame-src https://js.stripe.com https://hooks.stripe.com",
   "form-action 'self' https://checkout.stripe.com https://accounts.google.com",
   "frame-ancestors 'none'",
@@ -28,7 +44,7 @@ const csp = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  env: { NEXT_PUBLIC_AZURE_API_URL: azureApi },
+  env: { ISOLATED_STAGING: String(staging), NEXT_PUBLIC_AZURE_API_URL: azureApi },
 
   async redirects() {
     return [
@@ -42,6 +58,7 @@ const nextConfig: NextConfig = {
       {
         source: "/:path*",
         headers: [
+          ...(staging ? [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] : []),
           { key: "Content-Security-Policy", value: csp },
           {
             key: "Strict-Transport-Security",

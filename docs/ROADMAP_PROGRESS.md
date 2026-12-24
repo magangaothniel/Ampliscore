@@ -67,6 +67,10 @@
 
 - The supplied Azure report confirms an enabled seven-day creation rule covering syllabus uploads. Exclusive scope and actual removal remain unverified. Supabase shows a healthy separate staging project. The [empty staging bootstrap](../scripts/staging/README.md) passed disposable PostgreSQL checks with Auth and Cron fixtures, including account isolation, referrals, sharing, mobile save, quota, cleanup and refusal to overwrite an occupied database. No hosted SQL was executed.
 
+## Hosted staging
+
+The owner verified 11 of 11 tables with RLS enabled, one expiry job, one signup trigger and a free profile with referral defaults. The two public variables were entered in Vercel. Isolated staging uses its own Supabase browser policy and same-origin auth links, disables the production Azure fallback and blocks /api and beta.html. Web TypeScript and 33 tests passed. An isolated webpack build served login with HTTP 200 and noindex, redirected the callback locally and returned 404 for all four job paths and beta.html. Next.js 16.4.1 emitted an advisory warning. Review compatible patches separately.
+
 ## Next
 
-Run the reviewed bootstrap in the empty ampliscore-staging SQL Editor. Confirm a fictional signup and Cron registration. Review production URL references and isolate preview endpoints before connecting hosted test services. See [human action items](HUMAN_ACTION_ITEMS.md).
+Add AMPLISCORE_STAGING=true before creating the separate Vercel project. Verify the deployed revision and configure staging Auth redirects, then test password sign-in and a manual course through reload. See [human action items](HUMAN_ACTION_ITEMS.md).

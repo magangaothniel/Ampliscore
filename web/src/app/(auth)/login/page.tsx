@@ -52,7 +52,7 @@ export default function LoginPage() {
     await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
-        redirectTo: "https://ampliscore.app/auth/confirm",
+        redirectTo: window.location.origin + "/auth/confirm",
       },
     });
   };

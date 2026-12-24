@@ -48,7 +48,7 @@ function RegisterForm() {
       email: form.email,
       password: form.password,
       options: {
-        emailRedirectTo: "https://ampliscore.app/auth/confirm",
+        emailRedirectTo: window.location.origin + "/auth/confirm",
         data: {
           full_name: form.fullName,
           university: form.university,
@@ -72,7 +72,7 @@ function RegisterForm() {
     const supabase = createClient();
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: "https://ampliscore.app/auth/confirm" },
+      options: { redirectTo: window.location.origin + "/auth/confirm" },
     });
     if (error) {
       setError(error.message);

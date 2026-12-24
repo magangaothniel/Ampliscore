@@ -18,7 +18,7 @@ export default function ProfilePage() {
   const [profile, setProfile] = useState<any>(null);
   const referred = profile?.referral_count ?? 0;
   const { remaining, message } = referralProgress(referred);
-  const referralUrl = "https://ampliscore.app/register?ref=" + encodeURIComponent(profile?.referral_code ?? "");
+  const referralUrl = (typeof window === "undefined" ? "" : window.location.origin) + "/register?ref=" + encodeURIComponent(profile?.referral_code ?? "");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);

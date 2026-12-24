@@ -216,7 +216,7 @@ export default function SyllabusImport(props: Props) {
     }
   }
 
-  const referral = props.referralCode ? "https://ampliscore.app/register?ref=" + encodeURIComponent(props.referralCode) : "";
+  const referral = props.referralCode ? (typeof window === "undefined" ? "" : window.location.origin) + "/register?ref=" + encodeURIComponent(props.referralCode) : "";
   const count = draft?.assignments.filter(a => a.include).length ?? 0;
   return (
     <dialog ref={dialog} aria-labelledby="syllabus-heading" onCancel={e => { e.preventDefault(); if (!saving) props.onClose(); }}

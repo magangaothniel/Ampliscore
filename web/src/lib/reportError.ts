@@ -7,6 +7,7 @@
  *   try { ... } catch (e) { reportError(e, "api/predict"); throw e; }
  */
 export function reportError(err: unknown, where: string, userId?: string) {
+  if (process.env.ISOLATED_STAGING === "true") return;
   try {
     const base = process.env.NEXT_PUBLIC_APP_URL || "https://ampliscore.app";
     const e = err as any;
