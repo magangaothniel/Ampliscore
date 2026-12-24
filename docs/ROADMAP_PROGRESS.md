@@ -83,6 +83,10 @@ Hosted staging sharing is enabled. The signed-out College Algebra preview showed
 
 Local Chrome with simulated accounts and disposable PostgreSQL passed the expanded sharing test. The preview showed two exam dates and hid assignment names, scores and the homework date. Retrying the copy after reaching the four-course limit left exactly two generic, ungraded exams with the original timestamps. Sharing SQL checks, TypeScript, targeted ESLint and 33 web tests passed.
 
+The full staging bootstrap passed a disposable PostgreSQL rehearsal with simulated Auth and Cron. At four courses, a retry returned the same copy. Revocation invalidated the old link and preserved the recipient’s ungraded exam and category. A fresh link hit the free course limit. The five-minute expiry command removed the referral reward, preserved simulated Apple and Stripe access, and a fourth signup did not renew the reward. Bootstrap consistency, both SQL suites, web TypeScript and 33 web tests passed.
+
 ## Next
+
+The hosted recipient test remains open. The staging signup form rejected a fictional address. The Incognito preview is signed out and the replacement link remains active. Use a separate confirmed staging student for the copy check.
 
 Keep the owner course open in regular Chrome. Sign in as a different fictional staging student through the Incognito preview. Verify that Add to my courses appears without refreshing the preview, copy College Algebra and check Quizzes at 100% with no grades or Quiz 1. Revoke the replacement link as the owner and confirm the recipient’s copy persists after refresh. Complete the remaining [hosted checks](HUMAN_ACTION_ITEMS.md) before production activation.

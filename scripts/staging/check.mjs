@@ -30,7 +30,8 @@ test("bootstrap an empty staging database and exercise app permissions",async t=
   const one=async (query,args=[]) => (await db.query(query,args)).rows[0];
   await db.query("insert into auth.users values ($1,'student@example.invalid','{}')",[owner]);
   const {referral_code}=await one("select referral_code from profiles where id=$1",[owner]);
-  for (const id of [peer,randomUUID(),randomUUID()]) {
+  const stripe=randomUUID(), apple=randomUUID();
+  for (const id of [peer,stripe,apple]) {
     await db.query("insert into auth.users values ($1,$2,$3)",[id,id+"@example.invalid",JSON.stringify({referred_by:referral_code})]);
   }
   const login=async id=>{
@@ -61,13 +62,48 @@ test("bootstrap an empty staging database and exercise app permissions",async t=
   for (const table of ["courses","grade_categories","assignments","achievements"]) {
     assert.deepEqual((await db.query("select * from "+table)).rows,[]);
   }
-  assert.ok((await one("select copy_setup($1) as id",[slug])).id);
+  const copy=async link=>(await one("select copy_setup($1) as id",[link])).id;
+  const copied=await copy(slug);
+  assert.ok(copied);
+  assert.notEqual(copied,course);
+  await db.query("insert into courses(user_id,name) select $1,'Other '||n from generate_series(1,3) n",[peer]);
+  assert.equal(await copy(slug),copied);
+  await login(owner);
+  await db.query("select publish_setup($1,true)",[course]);
+  const {slug:fresh}=await one("select publish_setup($1) as slug",[course]);
+  assert.notEqual(fresh,slug);
+  await db.exec("set role anon");
+  assert.equal((await one("select view_setup($1) as snapshot",[slug])).snapshot,null);
+  await login(peer);
+  await assert.rejects(copy(slug),/Link unavailable/);
+  await assert.rejects(copy(fresh),/Course limit/);
+  assert.equal((await one("select count(*)::int as n from courses")).n,4);
+  assert.deepEqual((await db.query(`select g.name,g.weight::int,a.name as exam,a.is_exam,a.grade,a.completed
+    from grade_categories g join assignments a on a.category_id=g.id where g.course_id=$1`,[copied])).rows,
+    [{name:"Tests",weight:100,exam:"Exam 1",is_exam:true,grade:null,completed:false}]);
   assert.equal((await one("select syllabus_slot('reserve',gen_random_uuid()) as result")).result,"ok");
   await db.exec("reset role");
   await db.query("delete from auth.users where id=$1",[peer]);
   assert.equal((await one("select owner_id from syllabus_cleanup")).owner_id,peer);
-  assert.equal((await one("select count(*)::int as n from cron.jobs")).n,1);
+  const {rows:jobs}=await db.query("select schedule,command from cron.jobs");
+  assert.deepEqual(jobs,[{schedule:"*/5 * * * *",command:"select public.expire_timed_passes()"}]);
+  // Simulate existing paid subscriptions alongside the referral recipient.
+  await db.query("update profiles set is_pro=true,pro_source='stripe' where id=$1",[stripe]);
+  await db.query("update profiles set is_pro=true,pro_source='apple' where id=$1",[apple]);
+  await db.exec("update timed_passes set expires_at=now()");
+  await db.exec(jobs[0].command);
+  await login(owner);
+  assert.deepEqual(await one("select is_pro,pro_source,referral_count from profiles"),
+    {is_pro:false,pro_source:null,referral_count:3});
+  await db.exec("reset role");
+  await db.query("insert into auth.users values ($1,'fourth@example.invalid',$2)",
+    [randomUUID(),JSON.stringify({referred_by:referral_code})]);
+  assert.deepEqual(await one("select is_pro,pro_source,referral_count from profiles where id=$1",[owner]),
+    {is_pro:false,pro_source:null,referral_count:4});
+  assert.deepEqual((await db.query("select pro_source from profiles where is_pro order by pro_source")).rows,
+    [{pro_source:"apple"},{pro_source:"stripe"}]);
+  assert.equal((await one("select count(*)::int as n from timed_passes")).n,1);
   await assert.rejects(db.exec(sql),/Expected an empty staging project/);
   await db.exec("rollback");
-  assert.equal((await one("select count(*)::int as n from profiles")).n,3);
+  assert.equal((await one("select count(*)::int as n from profiles")).n,4);
 });
