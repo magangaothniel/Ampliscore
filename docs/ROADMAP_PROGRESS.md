@@ -57,6 +57,8 @@
 
 - Applied GitHub's published fixes for alerts #94, #96, #122, #126 and #223 (Next 16.4.1), #215 and #232 (cross-spawn 7.1.0), and #107 (shell-quote 1.11.0). Clean script-disabled installs and workspace installs passed web and mobile TypeScript, 27 web tests and two mobile tests. Both browser suites passed against the clean web install. SWC targets macOS 11 and Sharp/libvips target 10.15. Loaded both and generated a PNG on 11.7.11. No esbuild or tsx changes.
 
+- GitHub returned zero open critical alerts after 6382138. Sprint 2 checks covered disabled services, throttling, stale Redis entries, fallback, autocomplete and rejecting incomplete moderation responses. Sidecar TypeScript and seven tests passed. Search seed validation accepted a fictional directory and rejected unexpected fields without network access. No Azure services activated.
+
 ## Next
 
-Verify Sprint 2 service flags, moderation, search and Redis behavior offline. Then exercise Sprint 3 workflows and mobile readiness. Keep hosted sharing and billing tests off production until staging is available. Review the revised Cloud Shell report’s `configurationReads` when available and verify deletion within 30 days of account closure, including recoverable copies. See [human action items](HUMAN_ACTION_ITEMS.md). Mobile work is paused.
+Exercise Sprint 3 scheduled handlers and campus data ingestion offline, then route mobile reviews through the web moderation endpoint and verify native readiness. Keep hosted sharing and billing tests off production until staging is available. Review the revised Cloud Shell report’s `configurationReads` when available and verify deletion within 30 days of account closure, including recoverable copies. See [human action items](HUMAN_ACTION_ITEMS.md). Mobile work is paused.
