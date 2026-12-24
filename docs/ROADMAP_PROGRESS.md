@@ -55,6 +55,8 @@
 
 - Import recovery passed in phone Chrome. A newly full account keeps its edited review and can retry after freeing a slot or upgrading in a separate tab. Covered missing counts, rejected course, category and assignment writes, unconfirmed cleanup, invalid files, expired session, missing preview, cancellation, timeout and retry. Sharing, web TypeScript, targeted lint and 27 unit tests passed. Chrome used installed Next 16.2.6 while the lockfile specified 16.3.1.
 
+- Applied GitHub's published fixes for alerts #94, #96, #122, #126 and #223 (Next 16.4.1), #215 and #232 (cross-spawn 7.1.0), and #107 (shell-quote 1.11.0). Clean script-disabled installs and workspace installs passed web and mobile TypeScript, 27 web tests and two mobile tests. Both browser suites passed against the clean web install. SWC targets macOS 11 and Sharp/libvips target 10.15. Loaded both and generated a PNG on 11.7.11. No esbuild or tsx changes.
+
 ## Next
 
-Verify compatible updates for the eight open GitHub alerts in web and mobile on macOS 11.7.11. Then verify Sprint 2, Sprint 3 and mobile readiness. Keep hosted sharing and billing tests off production until staging is available. Review the revised Cloud Shell report’s `configurationReads` when available and verify deletion within 30 days of account closure, including recoverable copies. See [human action items](HUMAN_ACTION_ITEMS.md). Mobile work is paused.
+Verify Sprint 2 service flags, moderation, search and Redis behavior offline. Then exercise Sprint 3 workflows and mobile readiness. Keep hosted sharing and billing tests off production until staging is available. Review the revised Cloud Shell report’s `configurationReads` when available and verify deletion within 30 days of account closure, including recoverable copies. See [human action items](HUMAN_ACTION_ITEMS.md). Mobile work is paused.
