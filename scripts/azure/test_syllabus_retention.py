@@ -26,6 +26,17 @@ def run(rules):
 
 
 class RetentionTest(unittest.TestCase):
+    def test_seven_day_rule_must_be_scoped_and_based_on_creation(self):
+        rule = lifecycle()
+        self.assertFalse(run([rule])["sevenDaySyllabusRule"])
+        rule["definition"]["actions"]["baseBlob"]["delete"] = {"daysAfterCreationGreaterThan": 7}
+        self.assertTrue(run([rule])["sevenDaySyllabusRule"])
+        for prefixes in ([], ["syllabi"], ["syllabi/", "other/"]):
+            rule["definition"]["filters"]["prefixMatch"] = prefixes
+            result = run([rule])
+            self.assertFalse(result["sevenDaySyllabusRule"])
+            self.assertIn("other containers", result["review"][0])
+
     def test_full_coverage_still_requires_account_closure_check(self):
         summary = run([lifecycle(), lifecycle("catalog/")])
         self.assertEqual(len(summary["syllabusRules"]), 1)

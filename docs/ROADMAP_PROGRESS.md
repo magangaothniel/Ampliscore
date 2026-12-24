@@ -63,6 +63,8 @@
 
 - Mobile readiness passed web and mobile TypeScript, 29 web tests, six mobile tests, a disposable PostgreSQL mobile save test and an offline iOS JS export without bytecode. Mobile reviews use the server moderation route. Apple sign-in checks module availability. Purchases require matching Apple profile access and account, with failed webhook writes requesting redelivery. Tested simulated cancellation, restore, account switching and missing native support. Repeat the migration check from the root with `NODE_PATH="$prefix/node_modules" node --experimental-strip-types --test mobile/tests/sql/import.mjs` using the browser test prefix.
 
+- Added a pending Auth deletion trigger and disabled Azure Functions cleanup timer. Disposable PostgreSQL and fake storage verified rollback, restricted access, account isolation, retry, environment mismatch, stale leases and late uploads. Eight read-only retention tests passed. Portal evidence confirms the proposed prefix only. Activation and actual deletion remain unverified.
+
 ## Next
 
-Review the revised Cloud Shell report’s `configurationReads` and verify deletion within 30 days of account closure, including recoverable copies. Once separate staging exists, verify the reviewed migrations, sharing, billing and Azure jobs there. Test native features on a signed iOS build. See [human action items](HUMAN_ACTION_ITEMS.md).
+Verify the saved lifecycle rule in the updated Cloud Shell report. Follow the [staging checklist](HUMAN_ACTION_ITEMS.md) for the account closure migration, worker and two-account rehearsal before rollout. Hosted sharing, billing, queued jobs and signed iOS checks remain pending.

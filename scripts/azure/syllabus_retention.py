@@ -83,7 +83,8 @@ def summarize_rule(rule):
     scope = "all syllabus paths" if covers and not restricted else "partial or filtered"
     if not types or rule.get("type") != "Lifecycle":
         scope = "unknown"
-    summary = {"enabled": flag(rule.get("enabled")), "scope": scope}
+    summary = {"enabled": flag(rule.get("enabled")), "scope": scope,
+               "syllabiOnly": bool(prefixes) and all(p.startswith(PREFIX) for p in prefixes)}
     for kind in ("baseBlob", "snapshot", "version"):
         action = ((definition.get("actions") or {}).get(kind) or {}).get("delete")
         if action is None:
@@ -153,6 +154,10 @@ def report(read=read_config):
         checks.append(f"Lifecycle policy review required ({reason}).")
     else:
         complete = [r for r in summaries if r.get("enabled") is True and r["scope"] == "all syllabus paths"]
+        if any(r.get("enabled") is True and r.get("syllabiOnly") is False and
+               any(r[kind] != "no deletion" for kind in ("baseBlob", "version", "snapshot"))
+               for r in summaries):
+            checks.append("Deletion rule may affect other containers. Verify the syllabi/ prefix immediately.")
         for kind, label in (("baseBlob", "uploads"), ("version", "versions"), ("snapshot", "snapshots")):
             if not any(isinstance(r[kind], dict) for r in complete):
                 checks.append(f"No confirmed deletion rule for all syllabus {label}. "
@@ -165,6 +170,11 @@ def report(read=read_config):
         **recovery_settings,
         "versioning": flag(service.get("versions")),
         "syllabusRules": summaries,
+        "sevenDaySyllabusRule": any(
+            r.get("enabled") is True and r.get("scope") == "all syllabus paths" and
+            r.get("syllabiOnly") and r.get("baseBlob") == {"daysAfterCreationGreaterThan": 7}
+            for r in summaries
+        ),
         "review": checks,
         "requiredFollowUp": "Verify deletion within 30 days of account closure, including recoverable copies. "
                             "Upload age alone cannot confirm that deadline.",
