@@ -47,6 +47,8 @@
 
 - Azure API quota client passed with the Supabase SDK and local PostgreSQL. Simulated HTTP and identities covered concurrent reservations, release, expired and stale tickets, retry, free limits, separate users and Pro. Sidecar TypeScript and three existing tests passed. From the root, use the [temporary PGlite prefix](../web/tests/browser/README.md), run `(cd services/azure-api && npx tsc)` then `NODE_PATH="$prefix/node_modules" node --test services/azure-api/tests/sql/quota.mjs`.
 
+- Six Azure API tests and TypeScript passed. The compiled parse handler with simulated providers released reservations on archive, extraction, empty text and schema failures, withheld previews after failed commits and stopped busy or exhausted requests before storage. No uploads or paid scans. Repeat in services/azure-api with `npx tsc && node --test tests/*.test.mjs`.
+
 ## Next
 
-Check the syllabus parse route with simulated storage, extraction and quota responses. Verify a parser failure releases the reservation and a failed commit withholds the preview. Keep hosted sharing and billing tests off production until staging is available. Review the revised Cloud Shell report’s `configurationReads` when available and verify deletion within 30 days of account closure, including recoverable copies. See [human action items](HUMAN_ACTION_ITEMS.md). Mobile work is paused.
+Verify the web import dialog against simulated API responses for busy (409), exhausted (402), unreadable (422) and failed (500) scans. Check retry and upgrade behavior without uploading to Azure. Keep hosted sharing and billing tests off production until staging is available. Review the revised Cloud Shell report’s `configurationReads` when available and verify deletion within 30 days of account closure, including recoverable copies. See [human action items](HUMAN_ACTION_ITEMS.md). Mobile work is paused.
