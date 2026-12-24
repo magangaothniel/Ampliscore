@@ -77,6 +77,8 @@ Hosted staging passed the first-grade walkthrough. The signed-in test user accep
 
 The original staging bootstrap omitted achievements. Added a standalone staging migration and included it in new bootstraps. Dashboard now evaluates badges from displayed grades and marks unavailable history. Local Chrome confirmed two badges during an outage, one sync on recovery and no repeat celebration. Two-account Chrome sharing passed preview, copy, privacy, course limit and revocation checks. Staging SQL tests, web TypeScript and 33 unit tests passed. No hosted migration or feature activation.
 
+After the owner applied the badge migration, the hosted staging dashboard showed First Grade In and Dean’s List (2 of 6) at 4.00 GPA. Both survived two refreshes without a sync warning or repeat celebration. College Algebra retained 95/100. The course had no sharing control.
+
 ## Next
 
-Apply only scripts/staging/achievements.sql in the existing staging project. Verify badge persistence. Enable the staging sharing flag and rehearse with two fictional accounts. See [human action items](HUMAN_ACTION_ITEMS.md).
+Set NEXT_PUBLIC_SHARE_SETUPS=true in the separate ampliscore-staging Vercel project and redeploy. Check the sharing control on College Algebra before testing preview, private copying and revocation with two accessible fictional accounts. See [human action items](HUMAN_ACTION_ITEMS.md).
