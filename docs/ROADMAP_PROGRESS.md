@@ -79,6 +79,10 @@ The original staging bootstrap omitted achievements. Added a standalone staging 
 
 After the owner applied the badge migration, the hosted staging dashboard showed First Grade In and Dean’s List (2 of 6) at 4.00 GPA. Both survived two refreshes without a sync warning or repeat celebration. College Algebra retained 95/100. The course had no sharing control.
 
+Hosted staging sharing is enabled. The signed-out College Algebra preview showed course details and Quizzes at 100% while omitting the quiz title, score and GPA. After revocation the refreshed preview showed the unavailable page. A new link opened successfully and remains active for the recipient test.
+
+Local Chrome with simulated accounts and disposable PostgreSQL passed the expanded sharing test. The preview showed two exam dates and hid assignment names, scores and the homework date. Retrying the copy after reaching the four-course limit left exactly two generic, ungraded exams with the original timestamps. Sharing SQL checks, TypeScript, targeted ESLint and 33 web tests passed.
+
 ## Next
 
-Set NEXT_PUBLIC_SHARE_SETUPS=true in the separate ampliscore-staging Vercel project and redeploy. Check the sharing control on College Algebra before testing preview, private copying and revocation with two accessible fictional accounts. See [human action items](HUMAN_ACTION_ITEMS.md).
+Keep the owner course open in regular Chrome. Sign in as a different fictional staging student through the Incognito preview. Verify that Add to my courses appears without refreshing the preview, copy College Algebra and check Quizzes at 100% with no grades or Quiz 1. Revoke the replacement link as the owner and confirm the recipient’s copy persists after refresh. Complete the remaining [hosted checks](HUMAN_ACTION_ITEMS.md) before production activation.
