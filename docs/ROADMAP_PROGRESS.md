@@ -65,6 +65,8 @@
 
 - Added a pending Auth deletion trigger and disabled Azure Functions cleanup timer. Disposable PostgreSQL and fake storage verified rollback, restricted access, account isolation, retry, environment mismatch, stale leases and late uploads. Eight read-only retention tests passed. Portal evidence confirms the proposed prefix only. Activation and actual deletion remain unverified.
 
+- The supplied Azure report confirms an enabled seven-day creation rule covering syllabus uploads. Exclusive scope and actual removal remain unverified. Supabase shows a healthy separate staging project. The [empty staging bootstrap](../scripts/staging/README.md) passed disposable PostgreSQL checks with Auth and Cron fixtures, including account isolation, referrals, sharing, mobile save, quota, cleanup and refusal to overwrite an occupied database. No hosted SQL was executed.
+
 ## Next
 
-Verify the saved lifecycle rule in the updated Cloud Shell report. Follow the [staging checklist](HUMAN_ACTION_ITEMS.md) for the account closure migration, worker and two-account rehearsal before rollout. Hosted sharing, billing, queued jobs and signed iOS checks remain pending.
+Run the reviewed bootstrap in the empty ampliscore-staging SQL Editor. Confirm a fictional signup and Cron registration. Review production URL references and isolate preview endpoints before connecting hosted test services. See [human action items](HUMAN_ACTION_ITEMS.md).
