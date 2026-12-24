@@ -71,6 +71,8 @@
 
 The owner verified 11 of 11 tables with RLS enabled, one expiry job, one signup trigger and a free profile with referral defaults. The two public variables were entered in Vercel. Isolated staging uses its own Supabase browser policy and same-origin auth links, disables the production Azure fallback and blocks /api and beta.html. Web TypeScript and 33 tests passed. An isolated webpack build served login with HTTP 200 and noindex, redirected the callback locally and returned 404 for all four job paths and beta.html. Next.js 16.4.1 emitted an advisory warning. Review compatible patches separately.
 
+The owner deployed ampliscore-staging.vercel.app and showed the matching Supabase Site URL and both exact redirects. The hosted login page returned HTTP 200 with noindex and a browser connection policy scoped to staging Supabase and the app itself.
+
 ## Next
 
-Add AMPLISCORE_STAGING=true before creating the separate Vercel project. Verify the deployed revision and configure staging Auth redirects, then test password sign-in and a manual course through reload. See [human action items](HUMAN_ACTION_ITEMS.md).
+Sign in with the fictional student at https://ampliscore-staging.vercel.app/login, complete onboarding and verify a manual course, grade and GPA through reload. Then rehearse sharing with two accounts. See [human action items](HUMAN_ACTION_ITEMS.md).
