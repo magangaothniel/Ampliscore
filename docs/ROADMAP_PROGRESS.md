@@ -45,6 +45,8 @@
 
 - [Local Stripe integration](../web/tests/browser/README.md) passed with SDK-signed fictional events, the webhook handler and disposable PostgreSQL. Verified immediate and delayed grants, duplicate delivery, missing-profile retries, cancellation with and without remaining pass access, expiry and the used free scan limit. Supabase transport and cron scheduling were simulated. Web TypeScript, targeted lint, 27 web tests and both SQL suites passed.
 
+- Azure API quota client passed with the Supabase SDK and local PostgreSQL. Simulated HTTP and identities covered concurrent reservations, release, expired and stale tickets, retry, free limits, separate users and Pro. Sidecar TypeScript and three existing tests passed. From the root, use the [temporary PGlite prefix](../web/tests/browser/README.md), run `(cd services/azure-api && npx tsc)` then `NODE_PATH="$prefix/node_modules" node --test services/azure-api/tests/sql/quota.mjs`.
+
 ## Next
 
-Exercise the Azure API quota client against the disposable access migration for reserve, release, retry and expiration without uploading files or calling Azure. Keep hosted sharing and billing tests off production until staging is available. Review the revised Cloud Shell report’s `configurationReads` when available and verify deletion within 30 days of account closure, including recoverable copies. See [human action items](HUMAN_ACTION_ITEMS.md). Mobile work is paused.
+Check the syllabus parse route with simulated storage, extraction and quota responses. Verify a parser failure releases the reservation and a failed commit withholds the preview. Keep hosted sharing and billing tests off production until staging is available. Review the revised Cloud Shell report’s `configurationReads` when available and verify deletion within 30 days of account closure, including recoverable copies. See [human action items](HUMAN_ACTION_ITEMS.md). Mobile work is paused.
