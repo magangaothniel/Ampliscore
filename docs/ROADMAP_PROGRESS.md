@@ -85,8 +85,10 @@ Local Chrome with simulated accounts and disposable PostgreSQL passed the expand
 
 The full staging bootstrap passed a disposable PostgreSQL rehearsal with simulated Auth and Cron. At four courses, a retry returned the same copy. Revocation invalidated the old link and preserved the recipient’s ungraded exam and category. A fresh link hit the free course limit. The five-minute expiry command removed the referral reward, preserved simulated Apple and Stripe access, and a fourth signup did not renew the reward. Bootstrap consistency, both SQL suites, web TypeScript and 33 web tests passed.
 
+Two regular Chrome profiles passed the hosted staging copy check. After the recipient signed in, the original preview offered Add to my courses without a manual refresh. The recipient accepted the staging terms and copied College Algebra with Quizzes at 100% and no Quiz 1 or grades. The owner revoked the replacement link. A refreshed guest preview was unavailable and the recipient retained the ungraded copy after reload.
+
+Fixed the double separator in the course heading when the professor is absent. Local Chrome passed with and without a professor, including repeat copy and revocation. Web TypeScript and all 33 unit tests passed. The browser test passed lint. Course detail lint still reports the same 16 errors and one warning as the previous revision.
+
 ## Next
 
-The hosted recipient test remains open. The staging signup form rejected a fictional address. The Incognito preview is signed out and the replacement link remains active. Use a separate confirmed staging student for the copy check.
-
-Keep the owner course open in regular Chrome. Sign in as a different fictional staging student through the Incognito preview. Verify that Add to my courses appears without refreshing the preview, copy College Algebra and check Quizzes at 100% with no grades or Quiz 1. Revoke the replacement link as the owner and confirm the recipient’s copy persists after refresh. Complete the remaining [hosted checks](HUMAN_ACTION_ITEMS.md) before production activation.
+Check the corrected heading after deployment. Use a separate fictional course for the remaining [hosted checks](HUMAN_ACTION_ITEMS.md) covering phone layout, exam dates, retry at the free limit and revocation with an open preview. Preserve both existing copies.

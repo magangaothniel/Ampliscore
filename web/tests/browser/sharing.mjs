@@ -17,6 +17,8 @@ test("classmates can preview and copy a setup privately, then revoke the link", 
   await publisher.goto(origin + "/login");
   await login(publisher, "owner@example.invalid");
   await publisher.goto(origin + "/courses/" + course);
+  await publisher.getByText("MATH 100 · Dr Example · Spring 2027", { exact: true }).waitFor();
+  await db.query("update courses set professor=null where id=$1", [course]);
   await publisher.getByText("Share this syllabus setup").click();
   async function publish() {
     await publisher.getByText("Publish and copy link").click();
@@ -49,6 +51,7 @@ test("classmates can preview and copy a setup privately, then revoke the link", 
     await add.click();
     await visitor.waitForURL(origin + "/courses/*");
     await visitor.getByText("No grades yet").first().waitFor();
+    await visitor.getByText("MATH 100 · Spring 2027", { exact: true }).waitFor();
     await visitor.getByText("Exam 1 · Exam").waitFor();
     await visitor.getByText("Exam 2 · Exam").waitFor();
     const { rows } = await db.query(`select name, grade, completed, is_exam,

@@ -10,6 +10,7 @@ import { getLetterGrade, getGradeColor } from "@/lib/utils";
 import AIGradePredictor from "@/components/AIGradePredictor";
 import { persistCourseGrade } from "@/lib/achievements";
 import { categoryGrade, courseGrade } from "@/lib/gpa";
+import { formatTerm } from "@/lib/terms";
 
 export default function CourseDetailPage() {
   // useParams gives string | string[] | undefined. Every use here is a single
@@ -294,7 +295,9 @@ export default function CourseDetailPage() {
               <div className="w-4 h-4 rounded-full" style={{ background: course.color }} />
               <div>
                 <h1 className="font-display text-2xl font-bold tracking-tight text-ink-900">{course.name}</h1>
-                <p className="text-sm text-ink-400">{course.code} · {course.professor} · {course.semester} {course.year}</p>
+                <p className="text-sm text-ink-400">
+                  {[course.code?.trim(), course.professor?.trim(), formatTerm(course.semester, course.year)].filter(Boolean).join(" · ")}
+                </p>
               </div>
             </div>
             <div className="text-right">
