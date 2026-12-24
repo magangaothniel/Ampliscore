@@ -41,6 +41,12 @@ test("bootstrap an empty staging database and exercise app permissions",async t=
   assert.deepEqual((await db.query("select is_pro,referral_count from profiles")).rows,[{is_pro:true,referral_count:3}]);
   await db.exec("update profiles set prior_gpa=3.5,terms_accepted=true");
   await assert.rejects(db.exec("update profiles set is_pro=false"),/permission denied/);
+  const award="insert into achievements(user_id,code) values ($1,'first_blood') on conflict(user_id,code) do nothing returning code";
+  assert.equal((await one(award,[owner])).code,"first_blood");
+  assert.equal(await one(award,[owner]),undefined);
+  await assert.rejects(db.query(award,[peer]),/row-level security/);
+  await assert.rejects(db.exec("delete from achievements"),/permission denied/);
+  await assert.rejects(db.exec("update achievements set code='streak'"),/permission denied/);
   const course=randomUUID();
   const draft={name:"Sample",credits:3,year:2027,semester:"Spring",categories:[
     {name:"Tests",weight:100,assignments:[{title:"Midterm",due:"2027-01-03",points:20}]}
@@ -50,8 +56,9 @@ test("bootstrap an empty staging database and exercise app permissions",async t=
   await db.exec("set role anon");
   assert.equal((await one("select view_setup($1)->>'name' as name",[slug])).name,"Sample");
   await assert.rejects(db.exec("select * from profiles"),/permission denied/);
+  await assert.rejects(db.exec("select * from achievements"),/permission denied/);
   await login(peer);
-  for (const table of ["courses","grade_categories","assignments"]) {
+  for (const table of ["courses","grade_categories","assignments","achievements"]) {
     assert.deepEqual((await db.query("select * from "+table)).rows,[]);
   }
   assert.ok((await one("select copy_setup($1) as id",[slug])).id);

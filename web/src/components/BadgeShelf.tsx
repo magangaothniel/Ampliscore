@@ -1,39 +1,24 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { createClient } from "@/lib/supabase";
-import { BADGES, BADGES_BY_CODE, type Badge } from "@/lib/achievements";
+import { BADGES, BADGES_BY_CODE, type Badge, type BadgeHistory } from "@/lib/achievements";
 
 /**
  * Shows every badge, earned ones in colour and the rest greyed out. Seeing what
  * is still available is the point — a shelf of locked badges gives a student
  * something to aim at, where showing only earned ones tells them nothing.
  */
-export default function BadgeShelf({ celebrate = [] }: { celebrate?: Badge[] }) {
-  const [earned, setEarned] = useState<Set<string> | null>(null);
-  const [toast, setToast] = useState<Badge | null>(null);
+export default function BadgeShelf({ history }: { history: BadgeHistory }) {
+  const { codes: earned, fresh: celebrate, synced } = history;
+  const [toast, setToast] = useState<Badge | null>(celebrate[0] ?? null);
 
   useEffect(() => {
-    (async () => {
-      const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-      const { data } = await supabase
-        .from("achievements")
-        .select("code")
-        .eq("user_id", user.id);
-      setEarned(new Set((data ?? []).map((r: any) => r.code)));
-    })();
-  }, []);
-
-  useEffect(() => {
-    if (celebrate.length === 0) return;
-    setToast(celebrate[0]);
+    if (!toast) return;
     const t = setTimeout(() => setToast(null), 6000);
     return () => clearTimeout(t);
-  }, [celebrate]);
+  }, [toast]);
 
-  const count = earned?.size ?? 0;
+  const count = earned.size;
 
   return (
     <div className="bg-white rounded-xl border border-ink-200 shadow-card p-6">
@@ -44,9 +29,14 @@ export default function BadgeShelf({ celebrate = [] }: { celebrate?: Badge[] }) 
         </span>
       </div>
 
+      {!synced && (
+        <p className="mb-4 text-sm text-ink-600">
+          Badge history couldn’t sync. Showing badges you qualify for now.
+        </p>
+      )}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         {BADGES.map((badge) => {
-          const has = earned?.has(badge.code) ?? false;
+          const has = earned.has(badge.code);
           return (
             <div
               key={badge.code}

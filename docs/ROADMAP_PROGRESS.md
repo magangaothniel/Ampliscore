@@ -75,6 +75,8 @@ The owner deployed ampliscore-staging.vercel.app and showed the matching Supabas
 
 Hosted staging passed the first-grade walkthrough. The signed-in test user accepted terms and saved College Algebra (MATH 100, Fall 2026, three credits), Quizzes at 100% and Quiz 1 at 95/100. The course showed 95% (A) on reopening. Dashboard GPA stayed 4.00 after refresh. The badge counter still showed 0 of 6. Check badge updates separately.
 
+The original staging bootstrap omitted achievements. Added a standalone staging migration and included it in new bootstraps. Dashboard now evaluates badges from displayed grades and marks unavailable history. Local Chrome confirmed two badges during an outage, one sync on recovery and no repeat celebration. Two-account Chrome sharing passed preview, copy, privacy, course limit and revocation checks. Staging SQL tests, web TypeScript and 33 unit tests passed. No hosted migration or feature activation.
+
 ## Next
 
-Review first-grade badge updates and rehearse setup sharing with two accessible staging accounts. See [human action items](HUMAN_ACTION_ITEMS.md).
+Apply only scripts/staging/achievements.sql in the existing staging project. Verify badge persistence. Enable the staging sharing flag and rehearse with two fictional accounts. See [human action items](HUMAN_ACTION_ITEMS.md).

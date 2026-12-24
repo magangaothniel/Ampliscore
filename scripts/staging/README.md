@@ -1,8 +1,12 @@
+# Existing staging database
+
+For the original 11-table staging project, run [achievements.sql](achievements.sql) once in the staging SQL Editor. This adds the missing badge history table. Refresh the dashboard twice to check first-grade recognition and persistence. Never rerun the bootstrap on this project.
+
 # Empty staging database
 
 Use [bootstrap.sql](bootstrap.sql) once in the Supabase SQL Editor for **ampliscore-staging** only. Check the project name before running the entire file as the database owner. The main branch can display a Production badge within this separate project. The script refuses a database with Auth users or public tables, views or foreign tables. It cannot identify an empty project by its dashboard name.
 
-The transaction creates the five core tables, RLS, explicit API permissions, signup and referral triggers, Cron and the six bundled migrations. Success returns `Staging schema ready`. If a statement fails, stop and review the error before retrying. Never run the individual migrations again on this database. No student data is imported. The closure trigger queues work without connecting to Azure.
+The transaction creates the five core tables, RLS, explicit API permissions, signup and referral triggers, Cron badge history and the six bundled migrations. Success returns `Staging schema ready`. If a statement fails, stop and review the error before retrying. Never run the individual migrations again on this database. No student data is imported. The closure trigger queues work without connecting to Azure.
 
 This is a staging baseline for the roadmap tests. It omits operational tables such as beta codes, reports and support, Storage buckets and external services. Before connecting a preview, isolate auth redirects, server endpoints, storage and test billing. Keep production credentials and student records out of staging. Use fictional accounts only.
 

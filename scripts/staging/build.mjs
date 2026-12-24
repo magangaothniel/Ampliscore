@@ -22,6 +22,7 @@ begin
 end $$;`,
   "create extension if not exists pg_cron with schema pg_catalog;",
   tables.trim(),read("foundation.sql").trim(), ...chunks,
+  read("achievements.sql").replace(/^(begin|commit);$/gmi,"").trim(),
   "commit;", "select 'Staging schema ready' as result;",
 ].join("\n\n")+"\n";
 if (process.argv.includes("--check")) {

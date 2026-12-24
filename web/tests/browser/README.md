@@ -5,11 +5,13 @@ Run from the repository root with Node 22, Chrome and the existing web dependenc
 ```sh
 prefix=$(mktemp -d)
 npm install --prefix "$prefix" --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.3.14 playwright-core@1.51.1
-NODE_PATH="$prefix/node_modules" node --test --test-concurrency=1 web/tests/browser/sharing.mjs web/tests/browser/syllabus.mjs
+NODE_PATH="$prefix/node_modules" node --test --test-concurrency=1 web/tests/browser/badges.mjs web/tests/browser/sharing.mjs web/tests/browser/syllabus.mjs
 NODE_PATH="$prefix/node_modules" node web/tests/sql/check-sharing.cjs
 NODE_PATH="$prefix/node_modules" node web/tests/sql/check-access.cjs
 NODE_PATH="$prefix/node_modules" node --test web/tests/sql/stripe-access.mjs
 ```
+
+The badge check simulates unavailable history, recovery and reload with a stale course average. It expects the first grade and Dean’s List to sync once.
 
 The import check intercepts the parse request in Chrome. It sends fictional file contents through the dialog at 390px, verifies manual retry after busy and server errors, and checks file replacement, review and the upgrade link. A simulated assignment write fails once. The test verifies that cleanup targets the new course and its owner, the edited draft survives, and the retry links ungraded work to the new course without another scan. The test also checks denied saves, slot changes between review and save, unconfirmed cleanup, invalid inputs, expired sign-in, cancellation and timeout. Run the browser tests sequentially because they share the same local port.
 

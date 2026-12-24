@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase";
 import { cached, invalidate } from "@/lib/cache";
 import { getLetterGrade, getGradeColor } from "@/lib/utils";
 import Link from "next/link";
-import { evaluateAchievements, touchWeeklyStreak, type Badge } from "@/lib/achievements";
+import { evaluateAchievements, touchWeeklyStreak, type BadgeHistory } from "@/lib/achievements";
 import BadgeShelf from "@/components/BadgeShelf";
 import SyllabusImport, { ImportButton } from "@/components/SyllabusImport";
 import { useRouter } from "next/navigation";
@@ -24,14 +24,15 @@ export default function DashboardPage() {
   const [courses, setCourses] = useState<any[]>([]);
   const [assignments, setAssignments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [newBadges, setNewBadges] = useState<Badge[]>([]);
+  const [badges, setBadges] = useState<BadgeHistory | null>(null);
   const [showGpaPrompt, setShowGpaPrompt] = useState(false);
 
   useEffect(() => {
-    // Newly earned badges, so the toast fires once rather than on every load.
+    let active = true;
     const fetchData = async () => {
       const supabase = createClient();
       const { data: { user } } = await supabase.auth.getUser();
+      if (!active) return;
       if (!user) { window.location.href = "/login"; return; }
       const [profileData, coursesData, assignData, catData] = await Promise.all([
         cached(`profile:${user.id}`, async () =>
@@ -43,17 +44,9 @@ export default function DashboardPage() {
         cached(`categories:${user.id}`, async () =>
           (await supabase.from("grade_categories").select("*")).data),
       ]);
+      if (!active) return;
       setAssignments(assignData || []);
 
-      // Badges are a side quest. Wrapped so a failure can't stop the dashboard
-      // from rendering the thing the student actually came for.
-      try {
-        await touchWeeklyStreak(supabase, user.id);
-        const fresh = await evaluateAchievements(supabase, user.id);
-        if (fresh.length > 0) setNewBadges(fresh);
-      } catch {
-        // Silent by design.
-      }
       // Calculate real grades per course and update
       const updatedCourses = (coursesData || []).map((course: any) => {
         const cats = (catData || []).filter((c: any) => c.course_id === course.id);
@@ -66,8 +59,17 @@ export default function DashboardPage() {
       if (coursesData?.length && profileData && !profileData.gpa_prompt_seen) setShowGpaPrompt(true);
       setCourses(updatedCourses);
       setLoading(false);
+
+      // Use the same calculated grades as the dashboard. Never award from a partial read.
+      if (coursesData && catData && assignData) {
+        const streak = await touchWeeklyStreak(supabase, user.id).catch(() => 0);
+        if (!active) return;
+        const history = await evaluateAchievements(supabase, user.id, updatedCourses, assignData, streak);
+        if (active) setBadges(history);
+      }
     };
     fetchData();
+    return () => { active = false; };
   }, []);
 
   // Ungraded work with a due date, soonest first. Past-due items stay in
@@ -321,7 +323,7 @@ export default function DashboardPage() {
         </div>
 
         <div className="mt-6">
-          <BadgeShelf celebrate={newBadges} />
+          {badges && <BadgeShelf history={badges} />}
         </div>
 
         <InitialGpaPrompt

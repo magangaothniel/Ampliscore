@@ -9,7 +9,7 @@
  * move to a server route first.
  */
 
-import { gradePoints } from './gpa';
+import { semesterGpa, type GradedCourse } from './gpa';
 import { isCurrentTerm } from './terms';
 
 export type Badge = {
@@ -153,47 +153,32 @@ export async function persistCourseGrade(
 }
 
 
-/**
- * Works out which badges the user now qualifies for and inserts the new ones.
- * Returns only the newly earned badges, so the caller can celebrate exactly
- * once. Safe to call repeatedly: the unique constraint plus ignoreDuplicates
- * makes re-earning a no-op.
- */
+export type BadgeHistory = {
+  codes: Set<string>;
+  fresh: Badge[];
+  synced: boolean;
+};
+
+type Course = GradedCourse & { semester: string; year: number; lowest_grade: number | null };
+type Assignment = { course_id: string; grade: number | null; created_at: string };
+
 export async function evaluateAchievements(
   supabase: any,
-  userId: string
-): Promise<Badge[]> {
-  const [{ data: earnedRows }, { data: courses }, { data: assignments }, { data: profile }] =
-    await Promise.all([
-      supabase.from("achievements").select("code").eq("user_id", userId),
-      supabase.from("courses").select("id, credits, current_grade, lowest_grade, semester, year").eq("user_id", userId),
-      supabase.from("assignments").select("id, course_id, grade, created_at").eq("user_id", userId),
-      supabase.from("profiles").select("week_streak").eq("id", userId).single(),
-    ]);
-
-  const already = new Set((earnedRows ?? []).map((r: any) => r.code));
+  userId: string,
+  courses: Course[],
+  assignments: Assignment[],
+  weekStreak: number
+): Promise<BadgeHistory> {
   const qualified: string[] = [];
-  const graded = (assignments ?? []).filter((a: any) => a.grade !== null && a.grade !== undefined);
+  const graded = assignments.filter((a) => a.grade !== null && a.grade !== undefined);
 
   if (graded.length > 0) qualified.push("first_blood");
 
-  // Dean's List: credit-weighted GPA across courses that have a grade.
-  // Dean's List is a semester award, so it counts the term in progress only.
-  // Blending finished terms would hand it out for work already graded.
-  const scored = (courses ?? []).filter(
-    (c: any) => (c.current_grade ?? 0) > 0 && isCurrentTerm(c.semester, c.year)
-  );
-  if (scored.length > 0) {
-    const credits = scored.reduce((s: number, c: any) => s + (c.credits || 3), 0);
-    const quality = scored.reduce(
-      (s: number, c: any) => s + gradePoints(c.current_grade) * (c.credits || 3),
-      0
-    );
-    if (credits > 0 && quality / credits >= 3.5) qualified.push("deans_list");
-  }
+  const term = courses.filter(c => isCurrentTerm(c.semester, c.year));
+  if ((semesterGpa(term).gpa ?? 0) >= 3.5) qualified.push("deans_list");
 
   // Comeback: any course now 5+ points above the floor it once hit.
-  const clawedBack = (courses ?? []).some((c: any) => {
+  const clawedBack = courses.some((c) => {
     const low = c.lowest_grade;
     if (low === null || low === undefined) return false;
     return (c.current_grade ?? 0) - Number(low) >= 5;
@@ -202,7 +187,7 @@ export async function evaluateAchievements(
 
   // Dialed In: a graded assignment entered in four consecutive ISO weeks.
   const weeks = new Set<string>(
-    graded.map((a: any) => isoWeek(new Date(a.created_at)))
+    graded.map((a) => isoWeek(new Date(a.created_at)))
   );
   const sortedWeeks = Array.from(weeks).sort();
   let run = sortedWeeks.length > 0 ? 1 : 0;
@@ -213,10 +198,10 @@ export async function evaluateAchievements(
   }
   if (best >= 4) qualified.push("dialed_in");
 
-  if (Number(profile?.week_streak ?? 0) >= 7) qualified.push("streak");
+  if (weekStreak >= 7) qualified.push("streak");
 
   // Finisher: some course where every assignment carries a grade.
-  const byCourse = new Map<string, any[]>();
+  const byCourse = new Map<string, Assignment[]>();
   for (const a of assignments ?? []) {
     const list = byCourse.get(a.course_id) ?? [];
     list.push(a);
@@ -227,18 +212,28 @@ export async function evaluateAchievements(
   );
   if (finished) qualified.push("finisher");
 
-  const fresh = qualified.filter((code) => !already.has(code));
-  if (fresh.length === 0) return [];
+  const codes = new Set(qualified);
+  const pending = { codes, fresh: [], synced: false };
+  try {
+    const history = await supabase.from("achievements").select("code").eq("user_id", userId);
+    if (history.error || !history.data) return pending;
+    const saved = new Set<string>();
+    for (const { code } of history.data) {
+      if (Object.hasOwn(BADGES_BY_CODE, code)) codes.add(code);
+      saved.add(code);
+    }
+    const missing = qualified.filter(code => !saved.has(code));
+    if (!missing.length) return { codes, fresh: [], synced: true };
 
-  const { error } = await supabase
-    .from("achievements")
-    .upsert(
-      fresh.map((code) => ({ user_id: userId, code })),
+    // Only celebrate rows this request inserted, even across concurrent tabs.
+    const { data, error } = await supabase.from("achievements").upsert(
+      missing.map(code => ({ user_id: userId, code })),
       { onConflict: "user_id,code", ignoreDuplicates: true }
-    );
-
-  // A failed insert shouldn't pop a celebration for something not recorded.
-  if (error) return [];
-
-  return fresh.map((code) => BADGES_BY_CODE[code]).filter(Boolean);
+    ).select("code");
+    if (error || !data) return pending;
+    const fresh = data.map(({ code }: { code: string }) => BADGES_BY_CODE[code]).filter(Boolean);
+    return { codes, fresh, synced: true };
+  } catch {
+    return pending;
+  }
 }
