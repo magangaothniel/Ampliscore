@@ -11,7 +11,7 @@ NODE_PATH="$prefix/node_modules" node web/tests/sql/check-access.cjs
 NODE_PATH="$prefix/node_modules" node --test web/tests/sql/stripe-access.mjs
 ```
 
-The import check intercepts the parse request in Chrome. It sends fictional file contents through the dialog at 390px, verifies manual retry after busy and server errors, and checks file replacement, review and the upgrade link. Run the browser tests sequentially because they share the same local port.
+The import check intercepts the parse request in Chrome. It sends fictional file contents through the dialog at 390px, verifies manual retry after busy and server errors, and checks file replacement, review and the upgrade link. A simulated assignment write fails once. The test verifies that cleanup targets the new course and its owner, the edited draft survives, and the retry links ungraded work to the new course without another scan. Run the browser tests sequentially because they share the same local port.
 
 The sharing test enables sharing only in the local child process. It uses two fresh browser contexts, fictional identities, a loopback preview endpoint and an in-memory PostgreSQL database. The public reader runs as `anon`. Publish, revoke and copy run as `authenticated`. Sign-in and ordinary profile and course reads are simulated. The test does not require cloud credentials or a paid scan.
 

@@ -51,6 +51,8 @@
 
 - Added manual retry using the same file after busy, server and connection errors. At 390px, local Chrome verified 409 and 500 retries, 422 replacement, successful review, clearing the retry file on close after a connection error and the 402 upgrade link. Sharing regression, web TypeScript, targeted lint and 27 unit tests passed. All uploads were intercepted locally.
 
+- Phone Chrome passed an intercepted assignment insert failure followed by a successful save. Verified cleanup filters, retained course edits, category and ungraded assignment links, the referral prompt and no second scan. Web TypeScript and targeted lint passed. No live database writes.
+
 ## Next
 
-Exercise save failure and retry after a successful syllabus preview with simulated database writes. Confirm draft edits survive, cleanup targets only the new import and no second scan occurs. Keep hosted sharing and billing tests off production until staging is available. Review the revised Cloud Shell report’s `configurationReads` when available and verify deletion within 30 days of account closure, including recoverable copies. See [human action items](HUMAN_ACTION_ITEMS.md). Mobile work is paused.
+Check the import flow when cleanup cannot be confirmed and when another tab fills the last free course slot before save. Simulate both cases locally. Keep hosted sharing and billing tests off production until staging is available. Review the revised Cloud Shell report’s `configurationReads` when available and verify deletion within 30 days of account closure, including recoverable copies. See [human action items](HUMAN_ACTION_ITEMS.md). Mobile work is paused.
