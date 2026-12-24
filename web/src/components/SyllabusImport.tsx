@@ -130,6 +130,7 @@ export default function SyllabusImport(props: Props) {
   const [saving, setSaving] = useState(false);
   const [courseId, setCourseId] = useState("");
   const [error, setError] = useState("");
+  const [retryFile, setRetryFile] = useState<File | null>(null);
   const [quotaUsed, setQuotaUsed] = useState(false);
   const [full, setFull] = useState(false);
   const [uncertain, setUncertain] = useState(false);
@@ -152,6 +153,7 @@ export default function SyllabusImport(props: Props) {
 
   async function parse(file: File) {
     if (request.current) return;
+    setRetryFile(null);
     if (!types.includes(file.type)) return setError("Choose a PDF, PNG, JPEG or WebP file.");
     if (!file.size || file.size > 15 * 1024 * 1024) return setError("Choose a nonempty file up to 15 MB.");
     const url = process.env.NEXT_PUBLIC_AZURE_API_URL?.replace(/\/$/, "");
@@ -173,13 +175,19 @@ export default function SyllabusImport(props: Props) {
       });
       if (response.status === 401) return setError("Your session expired. Sign in again.");
       if (response.status === 402) return setQuotaUsed(true);
-      if (response.status === 409) return setError("A scan is already underway. Try again in a few minutes.");
+      if (response.status === 409 || response.status >= 500) {
+        setRetryFile(file);
+        return setError(response.status === 409
+          ? "A scan is already underway. Try again in a few minutes."
+          : "Couldn’t process this syllabus. Try again or choose another file.");
+      }
       if (response.status === 422) return setError("No readable text found. Try a clearer copy.");
       if (!response.ok) return setError("Couldn’t process this syllabus. Try again or choose another file.");
       const result = await response.json();
       if (!result.ok || !result.syllabus) return setError("No syllabus found. Try a different file.");
       setDraft(makeDraft(result.syllabus, props.semester, props.year));
     } catch {
+      if (!controller.signal.aborted) setRetryFile(file);
       setError(controller.signal.aborted ? "Parsing timed out. Try a smaller file." : "Couldn’t read the syllabus. Check your connection and retry.");
     } finally {
       clearTimeout(timeout);
@@ -267,6 +275,7 @@ export default function SyllabusImport(props: Props) {
             <button onClick={() => fileInput.current?.click()} onDragOver={e => e.preventDefault()}
               onDrop={e => {
                 e.preventDefault();
+                setRetryFile(null);
                 if (e.dataTransfer.files.length !== 1) return setError("Drop one syllabus at a time.");
                 void parse(e.dataTransfer.files[0]);
               }}
@@ -284,6 +293,11 @@ export default function SyllabusImport(props: Props) {
           </>
         )}
         {error && (!draft || courseId) && <p role="alert" className="mt-3 break-words text-red-700">{error}</p>}
+        {retryFile && !processing && (
+          <button type="button" className={primary + " mt-3 max-w-full"} onClick={() => void parse(retryFile)}>
+            <span className="truncate">Retry upload · {retryFile.name}</span>
+          </button>
+        )}
       </div>
     </dialog>
   );

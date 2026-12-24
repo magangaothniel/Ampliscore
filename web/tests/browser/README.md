@@ -1,17 +1,19 @@
-# Local sharing rehearsal
+# Local syllabus import and sharing checks
 
-Run from the repository root with Node 22, Chrome and the existing web dependencies. Stop any local Next development server for this checkout first. The test starts its own instance on 127.0.0.1 port 3198. Next may fetch public fonts when compiling.
+Run from the repository root with Node 22, Chrome and the existing web dependencies. Stop any local Next development server for this checkout first. Each browser test starts its own instance on 127.0.0.1 port 3198. Next may fetch public fonts when compiling.
 
 ```sh
 prefix=$(mktemp -d)
 npm install --prefix "$prefix" --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.3.14 playwright-core@1.51.1
-NODE_PATH="$prefix/node_modules" node --test web/tests/browser/sharing.mjs
+NODE_PATH="$prefix/node_modules" node --test --test-concurrency=1 web/tests/browser/sharing.mjs web/tests/browser/syllabus.mjs
 NODE_PATH="$prefix/node_modules" node web/tests/sql/check-sharing.cjs
 NODE_PATH="$prefix/node_modules" node web/tests/sql/check-access.cjs
 NODE_PATH="$prefix/node_modules" node --test web/tests/sql/stripe-access.mjs
 ```
 
-The test enables sharing only in the local child process. It uses two fresh browser contexts, fictional identities, a loopback preview endpoint and an in-memory PostgreSQL database. The public reader runs as `anon`. Publish, revoke and copy run as `authenticated`. Sign-in and ordinary profile and course reads are simulated. The test does not require cloud credentials or a paid scan.
+The import check intercepts the parse request in Chrome. It sends fictional file contents through the dialog at 390px, verifies manual retry after busy and server errors, and checks file replacement, review and the upgrade link. Run the browser tests sequentially because they share the same local port.
+
+The sharing test enables sharing only in the local child process. It uses two fresh browser contexts, fictional identities, a loopback preview endpoint and an in-memory PostgreSQL database. The public reader runs as `anon`. Publish, revoke and copy run as `authenticated`. Sign-in and ordinary profile and course reads are simulated. The test does not require cloud credentials or a paid scan.
 
 The 390px recipient signs in in a second tab, copies a setup without grades, retries at four courses, checks a revoked link and keeps the original copy. Republishing produces a new link and exercises the fifth-course upgrade prompt. The SQL checks also compare the exact fields in the shared snapshot. Hosted configuration, real email delivery, provider billing and production RLS still need separate verification.
 

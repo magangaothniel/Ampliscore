@@ -49,6 +49,8 @@
 
 - Six Azure API tests and TypeScript passed. The compiled parse handler with simulated providers released reservations on archive, extraction, empty text and schema failures, withheld previews after failed commits and stopped busy or exhausted requests before storage. No uploads or paid scans. Repeat in services/azure-api with `npx tsc && node --test tests/*.test.mjs`.
 
+- Added manual retry using the same file after busy, server and connection errors. At 390px, local Chrome verified 409 and 500 retries, 422 replacement, successful review, clearing the retry file on close after a connection error and the 402 upgrade link. Sharing regression, web TypeScript, targeted lint and 27 unit tests passed. All uploads were intercepted locally.
+
 ## Next
 
-Verify the web import dialog against simulated API responses for busy (409), exhausted (402), unreadable (422) and failed (500) scans. Check retry and upgrade behavior without uploading to Azure. Keep hosted sharing and billing tests off production until staging is available. Review the revised Cloud Shell report’s `configurationReads` when available and verify deletion within 30 days of account closure, including recoverable copies. See [human action items](HUMAN_ACTION_ITEMS.md). Mobile work is paused.
+Exercise save failure and retry after a successful syllabus preview with simulated database writes. Confirm draft edits survive, cleanup targets only the new import and no second scan occurs. Keep hosted sharing and billing tests off production until staging is available. Review the revised Cloud Shell report’s `configurationReads` when available and verify deletion within 30 days of account closure, including recoverable copies. See [human action items](HUMAN_ACTION_ITEMS.md). Mobile work is paused.
