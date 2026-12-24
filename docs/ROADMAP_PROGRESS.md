@@ -73,6 +73,8 @@ The owner verified 11 of 11 tables with RLS enabled, one expiry job, one signup 
 
 The owner deployed ampliscore-staging.vercel.app and showed the matching Supabase Site URL and both exact redirects. The hosted login page returned HTTP 200 with noindex and a browser connection policy scoped to staging Supabase and the app itself.
 
+Hosted staging passed the first-grade walkthrough. The signed-in test user accepted terms and saved College Algebra (MATH 100, Fall 2026, three credits), Quizzes at 100% and Quiz 1 at 95/100. The course showed 95% (A) on reopening. Dashboard GPA stayed 4.00 after refresh. The badge counter still showed 0 of 6. Check badge updates separately.
+
 ## Next
 
-Sign in with the fictional student at https://ampliscore-staging.vercel.app/login, complete onboarding and verify a manual course, grade and GPA through reload. Then rehearse sharing with two accounts. See [human action items](HUMAN_ACTION_ITEMS.md).
+Review first-grade badge updates and rehearse setup sharing with two accessible staging accounts. See [human action items](HUMAN_ACTION_ITEMS.md).
