@@ -36,6 +36,7 @@ test("new phone signup can retry a lost save and record a first grade", { timeou
   const gradeAttempts = [];
   const categoryAttempts = [];
   let dropAverage = true;
+  let scoreAttempts = 0;
   const failures = [];
   await page.route(api + "/rest/v1/**", async route => {
     const req = route.request();
@@ -48,6 +49,8 @@ test("new phone signup can retry a lost save and record a first grade", { timeou
       dropAverage = false;
       return route.abort("connectionreset");
     }
+    const scoring = table === "assignments" && req.method() === "PATCH";
+    if (scoring && ++scoreAttempts === 1) return route.abort("connectionreset");
     const savingCategory = table === "grade_categories" && req.method() === "POST";
     if (savingCategory) categoryAttempts.push(body.id);
     const savingGrade = table === "assignments" && req.method() === "POST";
@@ -61,6 +64,15 @@ test("new phone signup can retry a lost save and record a first grade", { timeou
         await tx.query("select set_config('request.jwt.claim.sub',$1,true)", [owner]);
         await tx.exec("set local role authenticated");
         if (!body) return tx.query("select * from profiles");
+        if (scoring) {
+          assert.equal(url.searchParams.get("user_id"), "eq." + owner);
+          assert.equal(url.searchParams.get("course_id"), "eq." + attempts[0]);
+          assert.equal(url.searchParams.get("completed"), "eq.false");
+          assert.equal(body.completed, true);
+          return tx.query(`update assignments set grade=$1,max_grade=$2,completed=true
+            where id=$3 and user_id=$4 and course_id=$5 and not completed returning *`,
+            [body.grade,body.max_grade,url.searchParams.get("id").slice(3),owner,attempts[0]]);
+        }
         if (req.method() === "PATCH") {
           const fields = table === "profiles" ? ["terms_accepted","terms_accepted_at","gpa_prompt_seen","has_taken_tour","last_active_week","week_streak"]
             : ["current_grade","lowest_grade"];
@@ -86,6 +98,8 @@ test("new phone signup can retry a lost save and record a first grade", { timeou
         return tx.query(`insert into ${table} (${keys}) values (${params}) ${conflict} returning *`, keys.map(k => body[k]));
       });
       if (table === "courses" && req.method() === "POST" && attempts.length === 1) return route.abort("connectionreset");
+      if (scoring && scoreAttempts === 2) return route.abort("connectionreset");
+      if (scoring && !rows.length) return route.fulfill({ headers, status: 406, json: { code: "PGRST116" } });
       if (savingCategory && categoryAttempts.length === 1) return route.abort("connectionreset");
       if (savingGrade && gradeAttempts.length === 2) return route.abort("connectionreset");
       return route.fulfill({ headers, json: single ? rows[0] : rows });
@@ -167,10 +181,67 @@ test("new phone signup can retry a lost save and record a first grade", { timeou
   assert.equal(await page.getByText(/Grade weights add up/).count(), 0);
   await fits();
   assert.deepEqual(await one("select current_grade::int as grade from courses"), { grade: 95 });
+  const courseUrl = page.url();
   await page.goto(origin + "/dashboard");
   await text("4.00").waitFor();
   await fits();
   assert.deepEqual(failures, []);
   assert.equal((await one("select week_streak from profiles")).week_streak, 1);
   assert.equal((await one("select count(*)::int as n from assignments")).n, 1);
+
+  await page.goto(courseUrl);
+  await button("+ Add").last().click();
+  await page.getByPlaceholder("e.g. Homework 1, Midterm").fill("Exam 1");
+  await page.locator("form select").selectOption({ label: "Quizzes" });
+  await page.getByPlaceholder("100", { exact: true }).fill("10");
+  await page.locator('input[type="date"]').fill("2027-05-12");
+  await page.getByLabel("This is an exam").check();
+  await button("Add grade").click();
+  await button("Add score").waitFor();
+  await page.reload();
+  await text("Exam 1 · Exam").waitFor();
+  await text("95%").waitFor();
+  const exam = await one("select id,completed,due_date from assignments where is_exam");
+  assert.equal(exam.completed, false);
+  assert.ok(exam.due_date);
+  await page.goto(origin + "/dashboard");
+  await text("4.00").waitFor();
+  await page.goto(courseUrl);
+  await button("Add score").click();
+  const points = page.locator('input[name="score"]');
+  await points.fill("0");
+  await button("Save score").click();
+  await page.getByRole("alert").filter({ hasText: "confirm the score" }).waitFor();
+  assert.equal(await points.inputValue(), "0");
+  assert.equal((await one("select completed from assignments where is_exam")).completed, false);
+  const updated = page.waitForResponse(r => r.url().startsWith(api + "/rest/v1/courses?") &&
+    r.request().method() === "PATCH" && r.request().postDataJSON().current_grade === 47.5);
+  await button("Save score").click();
+  assert.equal((await updated).ok(), true);
+  await page.reload();
+  await text("47.5%").waitFor();
+  await text("0/10").waitFor();
+  await fits();
+  assert.equal(scoreAttempts, 2);
+  assert.deepEqual(await one("select id,completed,grade::int from assignments where is_exam"),
+    { id: exam.id, completed: true, grade: 0 });
+  assert.equal((await one("select count(*)::int as n from assignments")).n, 2);
+  await page.goto(origin + "/dashboard");
+  await text("0.00").waitFor();
+  await fits();
+
+  // Another tab completes the assignment while this tab has the form open.
+  const other = await one(`insert into assignments (user_id,course_id,category_id,name,completed,max_grade)
+    select user_id,course_id,category_id,'Quiz 2',false,10 from assignments where is_exam returning id`);
+  await page.goto(courseUrl);
+  await button("Add score").click();
+  await points.fill("7");
+  await db.query("update assignments set grade=10,completed=true where id=$1", [other.id]);
+  await button("Save score").click();
+  await page.getByRole("alert").filter({ hasText: "different score" }).waitFor();
+  await text("10/10").waitFor();
+  await text("65%").waitFor();
+  assert.equal((await one("select grade::int from assignments where name='Quiz 2'")).grade, 10);
+  assert.equal(scoreAttempts, 3);
+  assert.deepEqual(failures, []);
 });

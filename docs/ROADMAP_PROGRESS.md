@@ -119,8 +119,12 @@ The private 40-second demo shows the import option without uploading a file. A f
 
 A lost category response followed by a retry left one Quizzes category at 100%. Manual grade entry keeps the draft in the open form and reuses its ID until confirmation or dismissal. Local Chrome interrupted a quiz before writing, dropped the next response after commit and changed 8/10 to 9.5/10 on retry. Only one quiz persisted. A separate failure updating the average recovered through **Retry average** with no extra assignment write. Reload showed 95% and the dashboard showed 4.00. Closing or refreshing the form ends draft recovery.
 
+The [demo](DEMO.md) passed the local screen and caption review. It is ready for a GPA and finals preview with fictional grades. No upload or public post was made.
+
+A fictional ungraded exam preserved 95% and 4.00. An interrupted score submission kept the zero in the form. After the next attempt committed but lost its response, the app confirmed the saved score from the existing assignment. Reload showed 47.5% from 9.5/20 points and the dashboard showed 0.00. When another tab saved 10/10 first, the stale 7/10 submission preserved 10/10 and displayed a conflict notice.
+
 ## Next
 
-Extend the local phone walkthrough to create an upcoming exam with no grade, record a zero and verify the GPA after reload. Check recovery when the response to scoring an existing assignment is lost. Keep all data fictional.
+Check the exam date on the course, dashboard and calendar at phone width near midnight. Confirm an ungraded exam appears as upcoming and scoring it clears the upcoming reminder. Use local fictional data.
 
 Follow the [Stripe sandbox rehearsal](STRIPE_STAGING.md) when provider setup is authorized. Recheck owner sign-in before the remaining [hosted checks](HUMAN_ACTION_ITEMS.md). Use a separate fictional course for phone layout, midnight exam dates, retry at the free limit and revocation with an open preview. Preserve both existing courses. Keep paid integrations off during this rehearsal.

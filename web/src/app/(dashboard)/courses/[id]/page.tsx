@@ -230,21 +230,29 @@ export default function CourseDetailPage() {
     setOptimisticError("");
     const supabase = createClient();
     try {
-      const { data, error } = await supabase.from("assignments")
+      const { data } = await supabase.from("assignments")
         .update({ grade, max_grade, completed: true })
         .eq("id", assignmentId).eq("user_id", userId).eq("course_id", id).eq("completed", false)
         .select().single();
-      if (error || !data) {
-        setScoreError("Couldn’t save this score. Check your connection or refresh the course.");
+
+      // A lost response can leave a completed row that the guarded update
+      // will no longer match. Check that row without replaying the write.
+      const saved = data ?? (await supabase.from("assignments").select("*")
+        .eq("id", assignmentId).eq("user_id", userId).eq("course_id", id).single()).data;
+      if (!saved?.completed) {
+        setScoreError("Couldn’t confirm the score. Check your connection and try again.");
         return;
       }
-      setAssignments(rows => rows.map(row => row.id === assignmentId ? data : row));
+      if (saved.grade !== grade || saved.max_grade !== max_grade) {
+        setOptimisticError("This assignment already has a different score. The saved score is shown below.");
+      }
+      setAssignments(rows => rows.map(row => row.id === assignmentId ? saved : row));
       setScoringId(null);
       invalidate("assignments");
       invalidate("courses");
       await recalcAndPersist();
     } catch {
-      setOptimisticError("Couldn’t confirm the updated grade. Refresh the course to check before retrying.");
+      setScoreError("Couldn’t confirm the score. Check your connection and try again.");
     } finally {
       setSaving(false);
     }
@@ -298,7 +306,7 @@ export default function CourseDetailPage() {
           Back to courses
         </Link>
         {optimisticError && (
-          <div className="mb-4 bg-white border border-ink-200 text-bad text-sm px-4 py-3 rounded-lg">
+          <div role="alert" className="mb-4 bg-white border border-ink-200 text-bad text-sm px-4 py-3 rounded-lg">
             {optimisticError}
           </div>
         )}
@@ -427,10 +435,10 @@ export default function CourseDetailPage() {
                         {scoringId === a.id ? (
                           <form className="grid w-full grid-cols-2 gap-2 text-sm" onSubmit={e => recordScore(e, a.id)}>
                             <label>Score
-                              <input name="score" type="number" min="0" step="any" required autoFocus className="block w-full rounded-lg border border-ink-200 p-2" />
+                              <input disabled={saving} name="score" type="number" min="0" step="any" required autoFocus className="block w-full rounded-lg border border-ink-200 p-2" />
                             </label>
                             <label>Out of
-                              <input name="points" type="number" min="0.01" step="any" required defaultValue={a.max_grade ?? 100} className="block w-full rounded-lg border border-ink-200 p-2" />
+                              <input disabled={saving} name="points" type="number" min="0.01" step="any" required defaultValue={a.max_grade ?? 100} className="block w-full rounded-lg border border-ink-200 p-2" />
                             </label>
                             {scoreError && <p role="alert" className="col-span-2 text-bad">{scoreError}</p>}
                             <button type="button" disabled={saving} onClick={() => setScoringId(null)}>Cancel</button>
