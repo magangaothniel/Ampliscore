@@ -6,13 +6,13 @@
 | --- | --- | --- |
 | Sprint 0 · foundation | Six Azure services documented as deployed, plus isolated web and database staging | Verify billed services and retention on Azure |
 | Sprint 1 · import and grades | Five hosted fictional previews, four saved courses, 12 assignments and GPA persistence. All authorized scans used | [January 5 demo](DEMO.md), storage cleanup rehearsal and activation |
-| Public calculators | Live phone and desktop Chrome checks passed for semester and cumulative GPA, final targets, extra credit and signup links. Both URLs appear in the sitemap | Monitor usage during beta |
+| Public calculators | Live phone and desktop Chrome checks passed for semester and cumulative GPA, final targets, extra credit and signup links. Both URLs appear in the sitemap | Monitor usage after launch |
 | Setup sharing | Hosted desktop login, private copying and revocation passed. Local phone-width checks cover repeat copies, limits and calendar dates | Complete hosted phone and exam checks before production rollout |
 | Pricing and referrals | Local Stripe events, pass expiry, referral cap and scan quota checks passed | [Hosted sandbox rehearsal](STRIPE_STAGING.md), then coordinated activation |
 | Sprint 2 · Dec 27–Jan 10 | Prediction, moderation, search and cache code with offline tests | Verify paid service availability, staging behavior and provider rollout |
 | Sprint 3 · Jan 11–Feb 15 | Functions and queue code, catalog validation and local tests | Hosted queue and timer checks, approved data, deletion rehearsal and release |
 | iOS | Initial purchase, authentication and import work exists | Paused pending device and TestFlight work |
-| Launch and Imagine Cup | Architecture and launch plans documented | Jan 6–13 beta with 15–20 testers, Jan 19 classes, Jan 25 target of 100 registrations. Verify at least 10 qualifying services above $1 each and eligibility before Feb 28 submission |
+| Launch and Imagine Cup | Architecture and launch plans documented | Jan 6–13 internal launch checks, Jan 19 public launch, Jan 25 target of 100 registrations. Verify at least 10 qualifying services above $1 each and eligibility before Feb 28 submission |
 
 See [activation checklist](HUMAN_ACTION_ITEMS.md) for provider dependencies. Earlier entries below describe historical states.
 
