@@ -124,7 +124,15 @@ async function student(browser, db, api, id, width, timezoneId) {
     };
     let rows = [];
     if (table === "profiles") rows = [{ ...user, terms_accepted: true, has_taken_tour: true, gpa_prompt_seen: true, is_pro: false }];
-    if (Object.hasOwn(queries, table)) rows = (await db.query(queries[table], [id])).rows;
+    if (Object.hasOwn(queries, table)) {
+      // PostgREST returns JSON numbers while PGlite returns numeric columns as strings.
+      rows = (await db.query(queries[table], [id])).rows;
+      for (const row of rows) {
+        for (const key of ["weight", "grade", "max_grade", "current_grade", "lowest_grade"]) {
+          if (row[key] != null) row[key] = Number(row[key]);
+        }
+      }
+    }
     rows = rows.filter(row => [...url.searchParams].every(([k, v]) => !v.startsWith("eq.") || String(row[k]) === v.slice(3)));
     return send(req.headers().accept?.includes("vnd.pgrst.object") ? rows[0] ?? null : rows);
   });
@@ -139,8 +147,8 @@ async function login(page, email) {
   await page.waitForURL(origin + "/dashboard");
 }
 
-async function setup(t) {
-  const db = await createSharingDatabase();
+async function setup(t, emptyDb) {
+  const db = emptyDb ?? await createSharingDatabase();
   let browser;
   t.after(async () => {
     try {
@@ -149,10 +157,10 @@ async function setup(t) {
       }
       await browser?.close();
     } finally {
-      await db.close();
+      if (!emptyDb) await db.close();
     }
   });
-  await seed(db);
+  if (!emptyDb) await seed(db);
   const api = await previewServer(t, db);
   await startApp(t, api);
   browser = await chromium.launch({

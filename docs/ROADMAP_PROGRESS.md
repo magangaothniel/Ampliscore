@@ -5,7 +5,7 @@
 | Workstream | Verified | Remaining milestone |
 | --- | --- | --- |
 | Sprint 0 · foundation | Six Azure services documented as deployed, plus isolated web and database staging | Verify billed services and retention on Azure |
-| Sprint 1 · import and grades | Five hosted fictional previews, four saved courses, 12 assignments and GPA persistence. All authorized scans used | [January 5 demo](DEMO.md), storage cleanup rehearsal and activation |
+| Sprint 1 · import and grades | Five hosted fictional previews, four saved courses, 12 assignments and GPA persistence. All authorized scans used. Private [January 5 demo](DEMO.md) recorded | Storage cleanup rehearsal and activation |
 | Public calculators | Live phone and desktop Chrome checks passed for semester and cumulative GPA, final targets, extra credit and signup links. Both URLs appear in the sitemap | Monitor usage after launch |
 | Setup sharing | Hosted desktop login, private copying and revocation passed. Local phone-width checks cover repeat copies, limits and calendar dates | Complete hosted phone and exam checks before production rollout |
 | Pricing and referrals | Local Stripe events, pass expiry, referral cap and scan quota checks passed | [Hosted sandbox rehearsal](STRIPE_STAGING.md), then coordinated activation |
@@ -113,6 +113,12 @@ Added optional staging Stripe checkout and webhook support. The rehearsal is dis
 
 Weekly summaries now use current-term graded courses and the dashboard GPA calculation. A real zero counts toward GPA and appears in the at-risk list. A student without a completed grade sees no numeric GPA. Queued opt-outs stop before grade reads. The cleanup worker now compares exact blob origins and paths with scoped Azure Storage URLs. Local testing covered the real SDK URL format, mismatched targets, late arrivals, retry and a second student’s files. Web and Functions suites passed (39 and 6 tests), along with the cleanup and bootstrap integrations, web TypeScript and targeted lint. No email was sent and no hosted deletion was attempted.
 
+## Internal launch rehearsal
+
+The private 40-second demo shows the import option without uploading a file. A fictional quiz raises GPA from 3.00 to 3.50. In a separate 390px Chrome test, signup and login used simulated authentication and email. Disposable PostgreSQL ran the staging signup trigger and saved the course once despite a lost response and retry. A 9.5/10 quiz persisted as 95% after reload and the dashboard showed 4.00.
+
 ## Next
+
+Start in `web/src/app/(dashboard)/courses/[id]/page.tsx`. Preserve the manual grade draft when saving fails. Extend `web/tests/browser/first-course.mjs` to simulate failure before the write and response loss after commit. Verify that retry saves exactly one assignment and that the grade and GPA survive reload.
 
 Follow the [Stripe sandbox rehearsal](STRIPE_STAGING.md) when provider setup is authorized. Recheck owner sign-in before the remaining [hosted checks](HUMAN_ACTION_ITEMS.md). Use a separate fictional course for phone layout, midnight exam dates, retry at the free limit and revocation with an open preview. Preserve both existing courses. Keep paid integrations off during this rehearsal.

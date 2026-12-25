@@ -1,15 +1,17 @@
-# Local syllabus import and sharing checks
+# Local browser and database checks
 
 Run from the repository root with Node 22, Chrome and the existing web dependencies. Stop any local Next development server for this checkout first. Each browser test starts its own instance on 127.0.0.1 port 3198. Next may fetch public fonts when compiling.
 
 ```sh
 prefix=$(mktemp -d)
 npm install --prefix "$prefix" --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.3.14 playwright-core@1.51.1
-NODE_PATH="$prefix/node_modules" node --test --test-concurrency=1 web/tests/browser/badges.mjs web/tests/browser/sharing.mjs web/tests/browser/syllabus.mjs
+NODE_PATH="$prefix/node_modules" node --test --test-concurrency=1 web/tests/browser/first-course.mjs web/tests/browser/badges.mjs web/tests/browser/sharing.mjs web/tests/browser/syllabus.mjs
 NODE_PATH="$prefix/node_modules" node web/tests/sql/check-sharing.cjs
 NODE_PATH="$prefix/node_modules" node web/tests/sql/check-access.cjs
 NODE_PATH="$prefix/node_modules" node --test web/tests/sql/stripe-access.mjs
 ```
+
+The first-course check uses a 390px Chrome viewport with simulated authentication, email and API transport. The staging schema runs in disposable PostgreSQL. The test drops the response after committing a course, retries and checks that only one course exists. It records a 9.5/10 quiz and verifies the 95% grade after reload, 4.00 dashboard GPA and first week of activity.
 
 The badge check simulates unavailable history, recovery and reload with a stale course average. It expects the first grade and Dean’s List to sync once.
 

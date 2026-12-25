@@ -1,12 +1,13 @@
 # Activation checklist
 
 - [x] Live public calculator interactions and sitemap entries verified.
-- [ ] Record and review the [January 5 demo](DEMO.md) using existing fictional data.
+- [x] Recorded the private [January 5 demo](DEMO.md) using fictional data and reviewed sampled frames. Publication remains pending.
+- [x] Rehearsed signup through first grade locally at phone width with simulated authentication and email. A retry after a lost course response produced one course.
 
 - [x] Verify hosted signup, five fictional syllabus previews, four saved courses after refresh, the four-course upgrade prompt and a first score on the approved QA account.
 - [x] Cloud Shell reported no lifecycle policy at the time of the read. Portal screenshots showed blob and container soft deletion, backup, restore and versioning unchecked. The final screenshot showed the proposed `syllabi/` prefix before saving.
 - [x] Updated Cloud Shell output confirms an enabled rule covering syllabus base blobs created more than seven days ago. The report did not confirm exclusive scope or actual deletion.
-- [ ] Verify the saved rule with the [latest read-only script](../scripts/azure/syllabus_retention.py) in Cloud Shell using `python3 syllabus_retention.py`. Expect `sevenDaySyllabusRule: true`. Review all warnings and any existing snapshots, versions or backups. Confirm Vercel's NEXT_PUBLIC_AZURE_API_URL and stage the API filename change before the demo.
+- [ ] Verify the saved rule with the [latest read-only script](../scripts/azure/syllabus_retention.py) in Cloud Shell using `python3 syllabus_retention.py`. Expect `sevenDaySyllabusRule: true`. Review all warnings and any existing snapshots, versions or backups. Confirm Vercel's NEXT_PUBLIC_AZURE_API_URL and stage the API filename change before enabling hosted imports for launch.
 - [x] Verify scoped storage URL handling, lease retry, second listing and mismatched target rejection offline.
 - [ ] Follow the [closure staging runbook](../services/functions/README.md#account-closure-and-syllabus-files) to verify the existing staging Auth trigger, restricted storage access, timer, isolated two-account rehearsal and backlog alerts. Verify historical closures and recoverable copies separately against the 30-day deadline.
 

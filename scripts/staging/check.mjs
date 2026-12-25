@@ -1,31 +1,10 @@
 // Run from the repository root using the temporary PGlite prefix in web/tests/browser/README.md.
-import {createRequire} from "node:module";
-import {readFileSync} from "node:fs";
+import {sql, stagingDatabase} from "./local-db.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {randomUUID} from "node:crypto";
-const {PGlite}=createRequire(import.meta.url)("@electric-sql/pglite");
-const sql=readFileSync(new URL("bootstrap.sql",import.meta.url),"utf8").replace(
-  "create extension if not exists pg_cron with schema pg_catalog;",
-  () => `create schema cron;
-   create table cron.jobs(job text, schedule text, command text);
-   create function cron.schedule(text,text,text) returns void language sql as $$
-     insert into cron.jobs values ($1,$2,$3)
-   $$;`
-);
 test("bootstrap an empty staging database and exercise app permissions",async t=>{
-  const db=new PGlite();
-  t.after(()=>db.close());
-  await db.exec(`
-    create role anon; create role authenticated; create role service_role bypassrls;
-    create schema auth;
-    create table auth.users(id uuid primary key,email text,raw_user_meta_data jsonb);
-    create function auth.uid() returns uuid language sql as $$
-      select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid
-    $$;
-    grant usage on schema auth to authenticated,anon;
-  `);
-  await db.exec(sql);
+  const db=await stagingDatabase(t);
   const owner=randomUUID(), peer=randomUUID();
   const one=async (query,args=[]) => (await db.query(query,args)).rows[0];
   await db.query("insert into auth.users values ($1,'student@example.invalid','{}')",[owner]);
