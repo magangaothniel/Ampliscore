@@ -7,12 +7,12 @@ export function weeklyDigestEmail({
 }: {
   unsubscribeUrl: string;
   firstName: string;
-  gpa: number;
+  gpa: number | null;
   atRiskCourses: { name: string; grade: number }[];
-  courses: { name: string; grade: number }[];
+  courses: { name: string; grade: number | null }[];
 }) {
-  const gpaColor = gpa >= 3.5 ? "#10B981" : gpa >= 2.5 ? "#F59E0B" : "#EF4444";
-  const atRiskHtml = atRiskCourses.length > 0
+  const gpaColor = gpa === null ? "#6B7280" : gpa >= 3.5 ? "#10B981" : gpa >= 2.5 ? "#F59E0B" : "#EF4444";
+  const atRiskHtml = gpa === null ? "" : atRiskCourses.length > 0
     ? `
       <div style="background:#FEF2F2;border-radius:12px;padding:16px;margin:16px 0;">
         <div style="color:#EF4444;font-weight:600;margin-bottom:8px;">⚠️ At-risk courses</div>
@@ -26,11 +26,11 @@ export function weeklyDigestEmail({
     : `<div style="background:#F0FDF4;border-radius:12px;padding:16px;margin:16px 0;color:#10B981;font-weight:500;">✅ No at-risk courses this week!</div>`;
 
   const coursesHtml = courses.map(c => {
-    const color = c.grade >= 70 ? "#10B981" : c.grade >= 60 ? "#F59E0B" : "#EF4444";
+    const color = c.grade === null ? "#6B7280" : c.grade >= 70 ? "#10B981" : c.grade >= 60 ? "#F59E0B" : "#EF4444";
     return `
       <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #F3F0FF;">
         <span style="color:#1E1040;">${c.name}</span>
-        <span style="color:${color};font-weight:600;">${c.grade > 0 ? c.grade + "%" : "N/A"}</span>
+        <span style="color:${color};font-weight:600;">${c.grade !== null ? c.grade + "%" : "No grades yet"}</span>
       </div>`;
   }).join("");
 
@@ -54,8 +54,8 @@ export function weeklyDigestEmail({
 
       <!-- GPA Card -->
       <div style="background:#F5F3FF;border-radius:16px;padding:20px;text-align:center;margin-bottom:16px;">
-        <div style="color:#7C3AED;font-size:13px;font-weight:500;margin-bottom:4px;">Current GPA</div>
-        <div style="color:${gpaColor};font-size:48px;font-weight:700;line-height:1;">${gpa.toFixed(2)}</div>
+        <div style="color:#7C3AED;font-size:13px;font-weight:500;margin-bottom:4px;">Semester GPA</div>
+        <div style="color:${gpaColor};font-size:48px;font-weight:700;line-height:1;">${gpa === null ? "—" : gpa.toFixed(2)}</div>
       </div>
 
       <!-- At-risk -->
@@ -64,7 +64,7 @@ export function weeklyDigestEmail({
       <!-- All courses -->
       <div style="margin-top:24px;">
         <div style="color:#1E1040;font-weight:600;margin-bottom:8px;">Your courses</div>
-        ${coursesHtml}
+        ${coursesHtml || "No courses this term yet."}
       </div>
 
       <!-- CTA -->

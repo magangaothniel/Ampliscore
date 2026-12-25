@@ -1,10 +1,10 @@
-import { courseGrade } from "@/lib/gpa";
+import { courseGrade, semesterGpa, type GradeAssignment, type GradeCategory } from "@/lib/gpa";
+import { isCurrentTerm } from "@/lib/terms";
 import { NextRequest, NextResponse } from "next/server";
 import { Resend } from "resend";
 import { createHmac } from "crypto";
 import { createClient } from "@supabase/supabase-js";
 import { weeklyDigestEmail } from "@/lib/emailTemplate";
-import { calculateGPA } from "@/lib/utils";
 
 const resend = new Resend(process.env.RESEND_API_KEY || "re_build_placeholder");
 
@@ -16,13 +16,15 @@ function getAdminClient() {
   );
 }
 
-// Uses the shared calculation so the email can never quote a different grade
-// than the app shows for the same course.
-function computeLiveGrade(course: any, allCats: any[], allAssigns: any[]) {
-  const cats = allCats.filter((c) => c.course_id === course.id);
-  const assigns = allAssigns.filter((a) => a.course_id === course.id);
-  return courseGrade(cats, assigns);
-}
+type Course = {
+  id: string;
+  name: string;
+  credits: number | null;
+  semester: string | null;
+  year: number | null;
+};
+type Assignment = GradeAssignment & { course_id: string };
+type Category = GradeCategory & { course_id: string };
 
 export async function POST(req: NextRequest) {
   try {
@@ -31,12 +33,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const supabase = getAdminClient();
-
     const queued = action === "deliver";
     if (action && process.env.AZURE_DIGEST_ENABLED !== "true") {
       return NextResponse.json({error:"Queue disabled"},{status:503});
     }
+    const supabase = getAdminClient();
     if (action === "page") {
       let query = supabase.from("profiles").select("id").or("digest_enabled.is.null,digest_enabled.eq.true")
         .order("id").limit(100);
@@ -54,6 +55,7 @@ export async function POST(req: NextRequest) {
     if (userId) profilesQuery = profilesQuery.eq("id",userId);
     const {data:profiles,error:profileError} = await profilesQuery;
     if (profileError) throw profileError;
+    if (queued && profiles[0]?.digest_enabled === false) return NextResponse.json({success:true});
     if (!profiles.length) return NextResponse.json({success:true,results:[]});
     const emails = new Map<string,string>();
     if (userId) {
@@ -70,7 +72,7 @@ export async function POST(req: NextRequest) {
     }
     const mergedProfiles = profiles.map(p=>({...p,email:emails.get(p.id)}));
     const results = [];
-    let coursesQuery = supabase.from("courses").select("id,name,user_id,credits");
+    let coursesQuery = supabase.from("courses").select("id,name,user_id,credits,semester,year");
     let assignmentsQuery = supabase.from("assignments").select("user_id,course_id,category_id,grade,max_grade,completed");
     if (userId) {
       coursesQuery = coursesQuery.eq("user_id",userId);
@@ -84,13 +86,15 @@ export async function POST(req: NextRequest) {
     const {data:allAssigns,error:assignError} = await assignmentsQuery;
     if (catsError || assignError) throw new Error("Incomplete digest data");
 
-    const coursesByUser = new Map<string, any[]>();
+    const termDate = queued ? new Date(day + "T12:00:00") : new Date();
+    const coursesByUser = new Map<string, Course[]>();
     for (const c of allCourses || []) {
+      if (!isCurrentTerm(c.semester, c.year, termDate)) continue;
       const list = coursesByUser.get(c.user_id) || [];
       list.push(c);
       coursesByUser.set(c.user_id, list);
     }
-    const assignsByUser = new Map<string, any[]>();
+    const assignsByUser = new Map<string, Assignment[]>();
     for (const a of allAssigns || []) {
       const list = assignsByUser.get(a.user_id) || [];
       list.push(a);
@@ -101,16 +105,18 @@ export async function POST(req: NextRequest) {
       try {
         const courses = coursesByUser.get(profile.id) || [];
         const assigns = assignsByUser.get(profile.id) || [];
-        const cats = allCats || [];
-
-        const liveCourses = (courses || []).map((c: any) => ({
-          name: c.name,
-          grade: computeLiveGrade(c, cats || [], assigns || []),
-          credits: c.credits || 3,
-        }));
-
-        const gpa = calculateGPA(liveCourses.map((c) => ({ grade: c.grade, credits: c.credits })));
-        const atRisk = liveCourses.filter((c) => c.grade > 0 && c.grade < 70);
+        const liveCourses = courses.map(course => {
+          const cats = (allCats || []).filter((c: Category) => c.course_id === course.id);
+          const completed = assigns.filter(a => a.course_id === course.id && a.completed);
+          const grade = completed.length ? courseGrade(cats, completed) : null;
+          return { name: course.name, grade, credits: course.credits };
+        });
+        const { gpa } = semesterGpa(liveCourses.map(c => ({
+          current_grade: c.grade, hasGrades: c.grade !== null, credits: c.credits,
+        })));
+        const atRisk = liveCourses.flatMap(c =>
+          c.grade !== null && c.grade < 70 ? [{ name: c.name, grade: c.grade }] : []
+        );
         const firstName = profile.full_name?.split(" ")[0] || "there";
         const email = profile.email;
 
@@ -132,7 +138,7 @@ export async function POST(req: NextRequest) {
         const { error } = await resend.emails.send({
           from: "Ampliscore <digest@ampliscore.app>",
           to: email,
-          subject: `Your weekly grade summary — GPA: ${gpa.toFixed(2)}`,
+          subject: gpa === null ? "Your weekly grade summary" : `Your weekly grade summary — GPA: ${gpa.toFixed(2)}`,
           html,
         }, queued ? {idempotencyKey: `weekly-${day}-${profile.id}`} : undefined);
 

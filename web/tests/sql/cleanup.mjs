@@ -24,11 +24,16 @@ test("only committed account closures schedule a scoped, retried and rechecked c
   await assert.rejects(db.query("select * from syllabus_cleanup"), /permission denied/);
   await db.exec("reset role");
   await db.query("delete from auth.users where id=$1", [owner]);
-  const url = "https://fixture.invalid/syllabi";
+  // Use the installed Azure SDK for URL construction only. All I/O is simulated.
+  const {BlobServiceClient} = createRequire(new URL("../../../services/functions/package.json", import.meta.url))("@azure/storage-blob");
+  const sdk = BlobServiceClient.fromConnectionString(
+    "BlobEndpoint=https://fixture.blob.core.windows.net;SharedAccessSignature=sv=fixture&sig=fixture"
+  ).getContainerClient("syllabi");
+  assert.ok(new URL(sdk.url).search);
   const paths = new Set([owner+"/"+randomUUID(),owner+"/1700000000000-1234abcd-sample.pdf",peer+"/"+randomUUID()]);
   let blocked = true;
   const container = {
-    url,
+    url:sdk.url,
     async *listBlobsFlat({prefix,includeDeleted,includeVersions,includeSnapshots}) {
       assert.equal(prefix, owner+"/");
       assert.ok(includeDeleted && includeVersions && includeSnapshots);
@@ -37,7 +42,7 @@ test("only committed account closures schedule a scoped, retried and rechecked c
       }
     },
     getBlobClient(name) {
-      return {url:url+"/"+name, async deleteIfExists(options) {
+      return {url:sdk.getBlobClient(name).url, async deleteIfExists(options) {
         assert.equal(options.conditions.ifMatch,"fixture");
         paths.delete(name);
       }};

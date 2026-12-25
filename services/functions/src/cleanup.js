@@ -3,6 +3,8 @@ const containerName = "syllabi";
 
 async function clearUploads(container, owner) {
   const prefix = owner + "/";
+  // Scoped SAS clients append the query after each resource's own path.
+  const base = new URL(container.url);
   const options = {prefix, includeDeleted:true, includeSnapshots:true, includeVersions:true};
   // Never purge recovery data or override holds. A remaining copy keeps the job open.
   for await (const blob of container.listBlobsFlat(options)) {
@@ -14,7 +16,10 @@ async function clearUploads(container, owner) {
       throw new Error("Archive needs review");
     }
     const client = container.getBlobClient(blob.name);
-    if (!client.url.startsWith(container.url + "/" + prefix)) throw new Error("Invalid path");
+    const target = new URL(client.url);
+    if (target.origin !== base.origin || target.pathname !== base.pathname + "/" + blob.name) {
+      throw new Error("Invalid path");
+    }
     await client.deleteIfExists({conditions:{ifMatch:blob.properties.etag}});
   }
   for await (const _ of container.listBlobsFlat(options)) throw new Error("Archive still present");

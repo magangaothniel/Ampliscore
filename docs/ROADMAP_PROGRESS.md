@@ -111,6 +111,8 @@ The deployed recipient copy showed the corrected course heading. The owner tab r
 
 Added optional staging Stripe checkout and webhook support. The rehearsal is disabled by default. A fictional build generated 61 pages. All 100 static browser assets were free of the fictional server credential markers. The upgrade page rendered the test banner. Off-domain checkout and webhook requests, billing portal and digest cron returned 404 on loopback. All 37 web tests and two local Stripe database tests passed, including a duplicate test delivery, wrong signing key and live-mode event rejection on staging. Hosted sandbox checkout remains unverified.
 
+Weekly summaries now use current-term graded courses and the dashboard GPA calculation. A real zero counts toward GPA and appears in the at-risk list. A student without a completed grade sees no numeric GPA. Queued opt-outs stop before grade reads. The cleanup worker now compares exact blob origins and paths with scoped Azure Storage URLs. Local testing covered the real SDK URL format, mismatched targets, late arrivals, retry and a second student’s files. Web and Functions suites passed (39 and 6 tests), along with the cleanup and bootstrap integrations, web TypeScript and targeted lint. No email was sent and no hosted deletion was attempted.
+
 ## Next
 
 Follow the [Stripe sandbox rehearsal](STRIPE_STAGING.md) when provider setup is authorized. Recheck owner sign-in before the remaining [hosted checks](HUMAN_ACTION_ITEMS.md). Use a separate fictional course for phone layout, midnight exam dates, retry at the free limit and revocation with an open preview. Preserve both existing courses. Keep paid integrations off during this rehearsal.
