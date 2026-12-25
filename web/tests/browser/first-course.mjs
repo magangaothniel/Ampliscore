@@ -29,10 +29,13 @@ test("new phone signup can retry a lost save and record a first grade", { timeou
   // so the same signup trigger, constraints and grants as staging are used.
   const insertFields = {
     courses: ["id","user_id","name","code","professor","credits","semester","year","color","current_grade"],
-    grade_categories: ["course_id","name","weight"],
-    assignments: ["course_id","user_id","category_id","name","grade","max_grade","completed","due_date","is_exam"],
+    grade_categories: ["id","course_id","name","weight"],
+    assignments: ["id","course_id","user_id","category_id","name","grade","max_grade","completed","due_date","is_exam"],
   };
   const attempts = [];
+  const gradeAttempts = [];
+  const categoryAttempts = [];
+  let dropAverage = true;
   const failures = [];
   await page.route(api + "/rest/v1/**", async route => {
     const req = route.request();
@@ -41,6 +44,17 @@ test("new phone signup can retry a lost save and record a first grade", { timeou
     if (req.method() === "GET" && table !== "profiles") return route.fallback();
     if (table === "achievements") return route.fallback();
     const body = req.method() === "GET" ? null : req.postDataJSON();
+    if (table === "courses" && req.method() === "PATCH" && body.current_grade === 95 && dropAverage) {
+      dropAverage = false;
+      return route.abort("connectionreset");
+    }
+    const savingCategory = table === "grade_categories" && req.method() === "POST";
+    if (savingCategory) categoryAttempts.push(body.id);
+    const savingGrade = table === "assignments" && req.method() === "POST";
+    if (savingGrade) {
+      gradeAttempts.push(body.id);
+      if (gradeAttempts.length === 1) return route.abort("connectionreset");
+    }
     const single = req.headers().accept?.includes("vnd.pgrst.object");
     try {
       const { rows } = await db.transaction(async tx => {
@@ -62,9 +76,18 @@ test("new phone signup can retry a lost save and record a first grade", { timeou
         assert.ok(keys);
         if (table === "courses") attempts.push(body.id);
         const params = keys.map((_,i) => "$"+(i+1));
-        return tx.query(`insert into ${table} (${keys}) values (${params}) returning *`, keys.map(k => body[k]));
+        let conflict = "";
+        if (savingGrade || savingCategory) {
+          assert.equal(url.searchParams.get("on_conflict"), "id");
+          assert.match(req.headers().prefer, /resolution=merge-duplicates/);
+          conflict = "on conflict (id) do update set " +
+            keys.slice(1).map(key => key + "=excluded." + key).join(",");
+        }
+        return tx.query(`insert into ${table} (${keys}) values (${params}) ${conflict} returning *`, keys.map(k => body[k]));
       });
       if (table === "courses" && req.method() === "POST" && attempts.length === 1) return route.abort("connectionreset");
+      if (savingCategory && categoryAttempts.length === 1) return route.abort("connectionreset");
+      if (savingGrade && gradeAttempts.length === 2) return route.abort("connectionreset");
       return route.fulfill({ headers, json: single ? rows[0] : rows });
     } catch (err) {
       if (err.code !== "23505") failures.push(err.message);
@@ -103,16 +126,42 @@ test("new phone signup can retry a lost save and record a first grade", { timeou
   await page.getByPlaceholder("e.g. Homework, Midterm, Final").fill("Quizzes");
   await page.getByPlaceholder("e.g. 30").fill("100");
   await button("Add").click();
+  await page.getByRole("alert").filter({ hasText: "category save" }).waitFor();
+  assert.equal(await page.getByPlaceholder("e.g. 30").inputValue(), "100");
+  await button("Add").click();
   await text("Quizzes").waitFor();
+  assert.equal(categoryAttempts.length, 2);
+  assert.equal(new Set(categoryAttempts).size, 1);
+  assert.deepEqual((await db.query("select id,weight::int as weight from grade_categories")).rows,
+    [{ id: categoryAttempts[0], weight: 100 }]);
   await button("+ Add").last().click();
   await page.getByPlaceholder("e.g. Homework 1, Midterm").fill("Quiz 1");
   await page.locator("form select").selectOption({ label: "Quizzes" });
-  await page.getByPlaceholder("Blank").fill("9.5");
+  const score = page.getByPlaceholder("Blank");
+  await score.fill("8");
   await page.getByPlaceholder("100", { exact: true }).fill("10");
+  for (const count of [0, 1]) {
+    await button("Add grade").click();
+    await page.getByRole("alert").filter({ hasText: "retry here" }).waitFor();
+    assert.equal((await one("select count(*)::int as n from assignments")).n, count);
+    assert.equal(await score.inputValue(), "8");
+    assert.equal(await page.getByPlaceholder("100", { exact: true }).inputValue(), "10");
+    assert.equal(await page.getByPlaceholder("e.g. Homework 1, Midterm").inputValue(), "Quiz 1");
+    assert.equal(await page.locator("form select option:checked").textContent(), "Quizzes");
+    await fits();
+  }
+  await score.fill("9.5");
+  await button("Add grade").click();
+  await button("Retry average").waitFor();
+  assert.equal((await one("select count(*)::int as n from assignments")).n, 1);
   const saved = page.waitForResponse(r => r.url().startsWith(api + "/rest/v1/courses?") &&
     r.request().method() === "PATCH" && r.request().postDataJSON().current_grade === 95);
-  await button("Add grade").click();
+  await button("Retry average").click();
   assert.equal((await saved).ok(), true);
+  await button("Retry average").waitFor({ state: "hidden" });
+  assert.equal(gradeAttempts.length, 3);
+  assert.equal(new Set(gradeAttempts).size, 1);
+  assert.deepEqual(await one("select id,grade::float as score from assignments"), { id: gradeAttempts[0], score: 9.5 });
   await page.reload();
   await text("95%").waitFor();
   assert.equal(await page.getByText(/Grade weights add up/).count(), 0);

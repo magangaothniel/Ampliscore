@@ -4,6 +4,7 @@
 - [x] Recorded the private [January 5 demo](DEMO.md) using fictional data and reviewed sampled frames. Publication remains pending.
 - [x] Rehearsed signup through first grade locally at phone width with simulated authentication and email. A retry after a lost course response produced one course.
 
+- [x] Verified category retry and local manual grade recovery before and after commit, including a corrected score and an independent average retry.
 - [x] Verify hosted signup, five fictional syllabus previews, four saved courses after refresh, the four-course upgrade prompt and a first score on the approved QA account.
 - [x] Cloud Shell reported no lifecycle policy at the time of the read. Portal screenshots showed blob and container soft deletion, backup, restore and versioning unchecked. The final screenshot showed the proposed `syllabi/` prefix before saving.
 - [x] Updated Cloud Shell output confirms an enabled rule covering syllabus base blobs created more than seven days ago. The report did not confirm exclusive scope or actual deletion.

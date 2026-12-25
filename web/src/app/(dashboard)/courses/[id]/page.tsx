@@ -1,7 +1,7 @@
 "use client";
 import { planAccess } from "@/lib/planAccess";
 import ShareSetup from "@/components/ShareSetup";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase";
@@ -9,8 +9,20 @@ import { invalidate } from "@/lib/cache";
 import { getLetterGrade, getGradeColor } from "@/lib/utils";
 import AIGradePredictor from "@/components/AIGradePredictor";
 import { persistCourseGrade } from "@/lib/achievements";
-import { categoryGrade, courseGrade } from "@/lib/gpa";
+import { categoryGrade, courseGrade, type GradeAssignment, type GradeCategory } from "@/lib/gpa";
 import { formatTerm } from "@/lib/terms";
+
+type Course = {
+  id: string;
+  name: string;
+  color: string;
+  code: string | null;
+  professor: string | null;
+  semester: string | null;
+  year: number | null;
+};
+type Category = GradeCategory & { name: string };
+type Assignment = GradeAssignment & { id: string; name: string; due_date: string | null; is_exam: boolean };
 
 export default function CourseDetailPage() {
   // useParams gives string | string[] | undefined. Every use here is a single
@@ -18,71 +30,96 @@ export default function CourseDetailPage() {
   const params = useParams();
   const id = Array.isArray(params.id) ? params.id[0] : (params.id ?? "");
   const router = useRouter();
-  const [course, setCourse] = useState<any>(null);
-  const [categories, setCategories] = useState<any[]>([]);
-  const [assignments, setAssignments] = useState<any[]>([]);
+  const [course, setCourse] = useState<Course | null>(null);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [loading, setLoading] = useState(true);
   const [userId, setUserId] = useState("");
   const [access, setAccess] = useState(planAccess(null));
   const [scoringId, setScoringId] = useState<string | null>(null);
   const [scoreError, setScoreError] = useState("");
   const [categoryError, setCategoryError] = useState("");
-  const [showCatModal, setShowCatModal] = useState(false);
-  const [showAssignModal, setShowAssignModal] = useState(false);
+  const [categoryDraftId, setCategoryDraftId] = useState<string | null>(null);
+  const [draftId, setDraftId] = useState<string | null>(null);
+  const [assignmentError, setAssignmentError] = useState("");
   const [catForm, setCatForm] = useState({ name: "", weight: "" });
   const [assignForm, setAssignForm] = useState({ name: "", grade: "", max_grade: "100", category_id: "", completed: true, due_date: "", is_exam: false });
   const [saving, setSaving] = useState(false);
-  const [editingCat, setEditingCat] = useState<any>(null);
+  const [editingCat, setEditingCat] = useState<Category | null>(null);
   const [editCatForm, setEditCatForm] = useState({ name: "", weight: "" });
-
-  useEffect(() => { fetchAll(); }, [id]);
 
   const [optimisticError, setOptimisticError] = useState("");
 
-  const fetchAll = async () => {
+  const fetchAll = useCallback(async () => {
     const supabase = createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) { router.push("/login"); return; }
-    setUserId(user.id);
     const { data: profileData } = await supabase.from("profiles").select("is_pro,is_beta").eq("id", user.id).single();
-    setAccess(planAccess(profileData));
     const { data: courseData } = await supabase.from("courses").select("*").eq("id", id).single();
     const { data: catData } = await supabase.from("grade_categories").select("*").eq("course_id", id);
     const { data: assignData } = await supabase.from("assignments").select("*").eq("course_id", id).order("created_at", { ascending: false });
-    setCourse(courseData);
-    setCategories(catData || []);
-    setAssignments(assignData || []);
+    return { userId: user.id, profileData, courseData, catData, assignData };
+  }, [id, router]);
+
+  const applyCourse = useCallback((result: Awaited<ReturnType<typeof fetchAll>>) => {
+    if (!result) return;
+    setUserId(result.userId);
+    setAccess(planAccess(result.profileData));
+    setCourse(result.courseData);
+    setCategories(result.catData || []);
+    setAssignments(result.assignData || []);
     setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void fetchAll().then(result => { if (active) applyCourse(result); });
+    return () => { active = false; };
+  }, [fetchAll, applyCourse]);
+
+  const [averagePending, setAveragePending] = useState(false);
+
+  // Re-read saved rows so an average retry never replays an assignment write.
+  const recalcAndPersist = async () => {
+    try {
+      const supabase = createClient();
+      const [catsRes, rowsRes] = await Promise.all([
+        supabase.from("grade_categories").select("*").eq("course_id", id),
+        supabase.from("assignments").select("*").eq("course_id", id),
+      ]);
+      if (!catsRes.data || !rowsRes.data) {
+        setAveragePending(true);
+        return;
+      }
+      const synced = await persistCourseGrade(supabase, id, courseGrade(catsRes.data, rowsRes.data));
+      setAveragePending(!synced);
+    } catch {
+      setAveragePending(true);
+    } finally {
+      invalidate("courses");
+      invalidate("categories");
+      invalidate("assignments");
+    }
   };
 
-  // Same maths as calculateCourseGrade, but takes the rows explicitly so it
-  // can run against a list that has not been committed to state yet.
-  const calculateCourseGradeFrom = (rows: any[]) => courseGrade(categories, rows);
-
-  const calculateCourseGrade = () => courseGrade(categories, assignments);
-
-  // Category weights change the course grade, so the stored value has to be
-  // rewritten. Reading back from the database rather than using state, which
-  // React has not applied yet at this point.
-  const recalcAndPersist = async () => {
-    const supabase = createClient();
-    const [catsRes, rowsRes] = await Promise.all([
-      supabase.from("grade_categories").select("*").eq("course_id", id),
-      supabase.from("assignments").select("*").eq("course_id", id),
-    ]);
-    if (catsRes.error || rowsRes.error) {
-      setOptimisticError("Your change was saved. Refresh the course to check the updated average.");
-    } else {
-      await persistCourseGrade(supabase, id, courseGrade(catsRes.data, rowsRes.data));
+  const retryAverage = async () => {
+    setSaving(true);
+    try {
+      await recalcAndPersist();
+    } finally {
+      setSaving(false);
     }
-    invalidate("courses");
-    invalidate("categories");
-    invalidate("assignments");
+  };
+
+  const startCategory = () => {
+    setCategoryDraftId(crypto.randomUUID());
+    setCategoryError("");
+    setCatForm({ name: "", weight: "" });
   };
 
   const saveCategory = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (saving) return;
+    if (saving || (!editingCat && !categoryDraftId)) return;
     const form = editingCat ? editCatForm : catForm;
     if (!form.name.trim()) return setCategoryError("Enter a category name.");
     setSaving(true);
@@ -92,22 +129,19 @@ export default function CourseDetailPage() {
       const values = { name: form.name.trim(), weight: Number(form.weight) };
       const query = editingCat
         ? table.update(values).eq("id", editingCat.id).eq("course_id", id)
-        : table.insert({ ...values, course_id: id });
+        : table.upsert({ ...values, id: categoryDraftId, course_id: id }, { onConflict: "id" });
       const { error } = await query.select("id").single();
       if (error) throw error;
     } catch {
-      setCategoryError("Couldn’t save the category. Check your connection and try again.");
+      setCategoryError("Couldn’t confirm the category save. Check your connection and retry here.");
       setSaving(false);
       return;
     }
     if (editingCat) setEditingCat(null);
-    else {
-      setCatForm({ name: "", weight: "" });
-      setShowCatModal(false);
-    }
+    else setCategoryDraftId(null);
     try {
       await recalcAndPersist();
-      await fetchAll();
+      applyCourse(await fetchAll());
     } catch {
       setOptimisticError("Category saved. Refresh the course to see the updated average.");
     } finally {
@@ -121,12 +155,19 @@ export default function CourseDetailPage() {
     await supabase.from("assignments").delete().eq("category_id", catId);
     await supabase.from("grade_categories").delete().eq("id", catId);
     await recalcAndPersist();
-    fetchAll();
+    applyCourse(await fetchAll());
+  };
+
+  const startAssignment = () => {
+    // One ID per draft, even if the server committed a write before we lost the response.
+    setDraftId(crypto.randomUUID());
+    setAssignForm({ name: "", grade: "", max_grade: "100", category_id: "", completed: true, due_date: "", is_exam: false });
+    setAssignmentError("");
   };
 
   const handleAddAssignment = async (e: React.FormEvent) => {
     e.preventDefault();
-    const supabase = createClient();
+    if (saving || !draftId) return;
     // A blank score means the work has not been graded yet. Those rows are
     // stored with completed:false, which every grade calculation already skips.
     const isUpcoming = assignForm.grade.trim() === "";
@@ -134,11 +175,11 @@ export default function CourseDetailPage() {
     const maxVal = parseFloat(assignForm.max_grade) || 100;
 
     if (isUpcoming && !assignForm.due_date) {
-      setOptimisticError("Add a score, or a due date if it is not graded yet.");
+      setAssignmentError("Add a score, or a due date if it is not graded yet.");
       return;
     }
-    if (!isUpcoming && Number.isNaN(gradeVal)) {
-      setOptimisticError("That score does not look like a number.");
+    if (!isUpcoming && !Number.isFinite(gradeVal)) {
+      setAssignmentError("That score does not look like a number.");
       return;
     }
 
@@ -146,58 +187,32 @@ export default function CourseDetailPage() {
       ? new Date(`${assignForm.due_date}T23:59:00`).toISOString()
       : null;
 
-    // Show it straight away. The write is almost always going to succeed, and
-    // waiting on the round trip is what makes the app feel slow.
-    const tempId = `temp-${Date.now()}`;
-    const optimisticRow = {
-      id: tempId,
-      course_id: id,
-      user_id: userId,
-      category_id: assignForm.category_id,
-      name: assignForm.name,
-      grade: gradeVal,
-      max_grade: maxVal,
-      completed: !isUpcoming,
-      due_date: dueIso,
-      is_exam: assignForm.is_exam,
-      created_at: new Date().toISOString(),
-    };
-    const previous = assignments;
-    setAssignments([optimisticRow, ...assignments]);
-    setAssignForm({ name: "", grade: "", max_grade: "100", category_id: "", completed: true, due_date: "", is_exam: false });
-    setShowAssignModal(false);
+    setSaving(true);
+    setAssignmentError("");
     setOptimisticError("");
-
-    const { data: inserted, error } = await supabase
-      .from("assignments")
-      .insert({
+    const supabase = createClient();
+    try {
+      const { data, error } = await supabase.from("assignments").upsert({
+        id: draftId,
         course_id: id,
         user_id: userId,
-        category_id: optimisticRow.category_id,
-        name: optimisticRow.name,
+        category_id: assignForm.category_id,
+        name: assignForm.name,
         grade: gradeVal,
         max_grade: maxVal,
-        completed: optimisticRow.completed,
+        completed: !isUpcoming,
         due_date: dueIso,
         is_exam: assignForm.is_exam,
-      })
-      .select()
-      .single();
-
-    if (error) {
-      setAssignments(previous);
-      setOptimisticError("That grade did not save. Please try again.");
-      return;
+      }, { onConflict: "id" }).select().single();
+      if (error || !data) throw error;
+      setAssignments(rows => [data, ...rows.filter(row => row.id !== draftId)]);
+      setDraftId(null);
+      await recalcAndPersist();
+    } catch {
+      setAssignmentError("Couldn’t confirm the save. Check your connection and retry here to avoid a duplicate.");
+    } finally {
+      setSaving(false);
     }
-
-    // Swap the temporary row for the real one so later edits and deletes
-    // target a real database id.
-    setAssignments((rows) => rows.map((r) => (r.id === tempId ? inserted : r)));
-    invalidate("assignments");
-    invalidate("courses");
-
-    const updatedGrade = calculateCourseGradeFrom([inserted, ...previous]);
-    await persistCourseGrade(supabase, id, updatedGrade);
   };
 
   const recordScore = async (event: React.FormEvent<HTMLFormElement>, assignmentId: string) => {
@@ -250,11 +265,10 @@ export default function CourseDetailPage() {
     invalidate("assignments");
     invalidate("courses");
 
-    const updatedGrade = calculateCourseGradeFrom(previous.filter((a) => a.id !== assignId));
-    await persistCourseGrade(supabase, id, updatedGrade);
+    await recalcAndPersist();
   };
 
-  const currentGrade = calculateCourseGrade();
+  const currentGrade = courseGrade(categories, assignments);
   const hasAnyGrades = assignments.filter(a => a.completed).length > 0;
   const totalWeight = categories.reduce((sum, c) => sum + c.weight, 0);
 
@@ -286,6 +300,14 @@ export default function CourseDetailPage() {
         {optimisticError && (
           <div className="mb-4 bg-white border border-ink-200 text-bad text-sm px-4 py-3 rounded-lg">
             {optimisticError}
+          </div>
+        )}
+        {averagePending && (
+          <div role="alert" className="mb-4 rounded-lg border border-ink-200 bg-white px-4 py-3 text-sm">
+            Your changes are saved. We couldn’t confirm the course average.{" "}
+            <button disabled={saving} onClick={retryAverage} className="font-medium text-brand-600 underline">
+              Retry average
+            </button>
           </div>
         )}
         {/* Course Header */}
@@ -327,12 +349,12 @@ export default function CourseDetailPage() {
           <div className="bg-white rounded-xl border border-ink-200 shadow-card overflow-hidden">
             <div className="flex items-center justify-between px-5 py-4 border-b border-ink-100">
               <h2 className="font-medium text-ink-900">Grade categories</h2>
-              <button onClick={() => { setCategoryError(""); setShowCatModal(true); }} className="text-sm text-brand-600 hover:underline">+ Add</button>
+              <button disabled={saving} onClick={startCategory} className="text-sm text-brand-600 hover:underline">+ Add</button>
             </div>
             {categories.length === 0 ? (
               <div className="py-10 text-center">
                 <p className="text-sm text-ink-400 mb-3">No categories yet</p>
-                <button onClick={() => { setCategoryError(""); setShowCatModal(true); }} className="text-sm text-brand-600 hover:underline">Add a category</button>
+                <button disabled={saving} onClick={startCategory} className="text-sm text-brand-600 hover:underline">Add a category</button>
               </div>
             ) : (
               <div className="divide-y divide-ink-100">
@@ -371,13 +393,13 @@ export default function CourseDetailPage() {
 
           {/* Card: upcoming work. Its own box, because nothing here has a grade
               yet and filing it under "Grades" reads as a pile of zeros. */}
-          {assignments.filter((a: any) => !a.completed).length > 0 && (
+          {assignments.filter((a) => !a.completed).length > 0 && (
             <div className="bg-white rounded-xl border border-ink-200 shadow-card overflow-hidden mb-5">
               <div className="flex items-center justify-between px-5 py-4 border-b border-ink-100">
                 <h2 className="font-medium text-ink-900">Upcoming work</h2>
                 <button
-                  onClick={() => setShowAssignModal(true)}
-                  disabled={categories.length === 0}
+                  onClick={startAssignment}
+                  disabled={saving || categories.length === 0}
                   className="text-sm text-brand-600 hover:underline disabled:text-ink-400 disabled:cursor-not-allowed"
                 >
                   + Add assignment
@@ -388,10 +410,10 @@ export default function CourseDetailPage() {
               </p>
               <div className="divide-y divide-ink-100 max-h-64 overflow-y-auto">
                 {assignments
-                  .filter((a: any) => !a.completed)
-                  .sort((x: any, y: any) => new Date(x.due_date || 0).getTime() - new Date(y.due_date || 0).getTime())
-                  .map((a: any) => {
-                    const cat = categories.find((c: any) => c.id === a.category_id);
+                  .filter((a) => !a.completed)
+                  .sort((x, y) => new Date(x.due_date || 0).getTime() - new Date(y.due_date || 0).getTime())
+                  .map((a) => {
+                    const cat = categories.find((c) => c.id === a.category_id);
                     const due = a.due_date ? new Date(a.due_date) : null;
                     return (
                       <div key={a.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
@@ -416,7 +438,7 @@ export default function CourseDetailPage() {
                           </form>
                         ) : (
                           <>
-                            <button disabled={saving || a.id.startsWith("temp-")} onClick={() => { setScoringId(a.id); setScoreError(""); }}
+                            <button disabled={saving} onClick={() => { setScoringId(a.id); setScoreError(""); }}
                               className="rounded-lg bg-brand-50 px-3 py-2 text-sm font-medium text-brand-700">Add score</button>
                             <button aria-label={"Delete " + a.name} disabled={saving} onClick={() => handleDeleteAssignment(a.id)}
                               className="p-1 text-ink-400 hover:text-bad">×</button>
@@ -434,23 +456,23 @@ export default function CourseDetailPage() {
             <div className="flex items-center justify-between px-5 py-4 border-b border-ink-100">
               <h2 className="font-medium text-ink-900">Grades</h2>
               <button
-                onClick={() => setShowAssignModal(true)}
-                disabled={categories.length === 0}
+                onClick={startAssignment}
+                disabled={saving || categories.length === 0}
                 className="text-sm text-brand-600 hover:underline disabled:text-ink-400 disabled:cursor-not-allowed"
               >
                 + Add
               </button>
             </div>
-            {assignments.filter((a: any) => a.completed).length === 0 ? (
+            {assignments.filter((a) => a.completed).length === 0 ? (
               <div className="py-10 text-center">
                 <p className="text-sm text-ink-400 mb-1">No grades yet</p>
                 <p className="text-xs text-ink-400">{!categories.length ? "Add a grading category to begin." : assignments.length ? "Choose Add score on an upcoming assignment." : "Add a graded assignment to see your course average."}</p>
               </div>
             ) : (
               <div className="divide-y divide-ink-100 max-h-80 overflow-y-auto">
-                {assignments.filter((a: any) => a.completed).map((a: any) => {
-                  const pct = Math.round((a.grade / a.max_grade) * 100);
-                  const cat = categories.find((c: any) => c.id === a.category_id);
+                {assignments.filter((a) => a.completed).map((a) => {
+                  const pct = Math.round(((a.grade ?? 0) / (a.max_grade || 100)) * 100);
+                  const cat = categories.find((c) => c.id === a.category_id);
                   return (
                     <div key={a.id} className="flex items-center justify-between px-5 py-3">
                       <div className="min-w-0">
@@ -484,12 +506,12 @@ export default function CourseDetailPage() {
       </div>
 
             {/* Add Category Modal */}
-      {showCatModal && (
+      {categoryDraftId && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-4">
           <div className="bg-white rounded-2xl p-6 w-full max-w-sm">
             <div className="flex items-center justify-between mb-5">
               <h2 className="text-lg font-medium text-ink-900">Add category</h2>
-              <button disabled={saving} onClick={() => setShowCatModal(false)} aria-label="Close category dialog" title="Close category dialog" className="text-ink-400 hover:text-purple-900 text-xl">×</button>
+              <button disabled={saving} onClick={() => setCategoryDraftId(null)} aria-label="Close category dialog" title="Close category dialog" className="text-ink-400 hover:text-purple-900 text-xl">×</button>
             </div>
             <form onSubmit={saveCategory} className="space-y-4">
               {categoryError && <p role="alert" className="text-sm text-bad">{categoryError}</p>}
@@ -497,6 +519,7 @@ export default function CourseDetailPage() {
                 <label className="block text-sm font-medium text-ink-900 mb-1.5">Category name</label>
                 <input
                   type="text"
+                  disabled={saving}
                   value={catForm.name}
                   onChange={(e) => setCatForm({ ...catForm, name: e.target.value })}
                   placeholder="e.g. Homework, Midterm, Final"
@@ -508,6 +531,7 @@ export default function CourseDetailPage() {
                 <label className="block text-sm font-medium text-ink-900 mb-1.5">Weight (%)</label>
                 <input
                   type="number"
+                  disabled={saving}
                   value={catForm.weight}
                   onChange={(e) => setCatForm({ ...catForm, weight: e.target.value })}
                   placeholder="e.g. 30"
@@ -517,7 +541,7 @@ export default function CourseDetailPage() {
               </div>
               <p className="text-xs text-ink-400">Current total: {totalWeight}% — remaining: {100 - totalWeight}%</p>
               <div className="flex gap-3 pt-1">
-                <button type="button" disabled={saving} onClick={() => setShowCatModal(false)} className="flex-1 border border-ink-200 text-ink-900 h-11 rounded-lg text-sm font-medium hover:bg-brand-50">Cancel</button>
+                <button type="button" disabled={saving} onClick={() => setCategoryDraftId(null)} className="flex-1 border border-ink-200 text-ink-900 h-11 rounded-lg text-sm font-medium hover:bg-brand-50">Cancel</button>
                 <button type="submit" disabled={saving} className="flex-1 bg-brand-600 text-white h-11 rounded-lg text-sm font-medium hover:bg-brand-700 disabled:opacity-50">
                   {saving ? "Adding..." : "Add"}
                 </button>
@@ -528,88 +552,91 @@ export default function CourseDetailPage() {
       )}
 
       {/* Add Assignment Modal */}
-      {showAssignModal && (
+      {draftId && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-4">
-          <div className="bg-white rounded-2xl p-6 w-full max-w-sm">
+          <div className="bg-white rounded-2xl p-6 w-full max-w-sm max-h-[95dvh] overflow-y-auto">
             <div className="flex items-center justify-between mb-5">
               <h2 className="text-lg font-medium text-ink-900">Add a grade</h2>
-              <button onClick={() => setShowAssignModal(false)} aria-label="Close assignment dialog" title="Close assignment dialog" className="text-ink-400 hover:text-purple-900 text-xl">×</button>
+              <button disabled={saving} onClick={() => setDraftId(null)} aria-label="Close assignment dialog" title="Close assignment dialog" className="text-ink-400 hover:text-purple-900 text-xl">×</button>
             </div>
-            <form onSubmit={handleAddAssignment} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-ink-900 mb-1.5">Assignment name</label>
-                <input
-                  type="text"
-                  value={assignForm.name}
-                  onChange={(e) => setAssignForm({ ...assignForm, name: e.target.value })}
-                  placeholder="e.g. Homework 1, Midterm"
-                  required
-                  className="w-full px-4 h-11 rounded-lg border border-ink-200 text-sm bg-white focus:outline-none focus:border-brand-600 focus:ring-3 focus:ring-brand-100 transition-colors"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-ink-900 mb-1.5">Category</label>
-                <select
-                  value={assignForm.category_id}
-                  onChange={(e) => setAssignForm({ ...assignForm, category_id: e.target.value })}
-                  required
-                  className="w-full px-4 h-11 rounded-lg border border-ink-200 text-sm bg-white focus:outline-none focus:border-brand-600 focus:ring-3 focus:ring-brand-100 transition-colors"
-                >
-                  <option value="">Select category</option>
-                  {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
+            <form onSubmit={handleAddAssignment}>
+              <fieldset disabled={saving} className="space-y-4 min-w-0">
                 <div>
-                  <label className="block text-sm font-medium text-ink-900 mb-1.5">Score <span className="text-ink-400 font-normal">(optional)</span></label>
+                  <label className="block text-sm font-medium text-ink-900 mb-1.5">Assignment name</label>
                   <input
-                    type="number"
-                    value={assignForm.grade}
-                    onChange={(e) => setAssignForm({ ...assignForm, grade: e.target.value })}
-                    placeholder="Blank" step="any"
-                    min="0"
+                    type="text"
+                    value={assignForm.name}
+                    onChange={(e) => setAssignForm({ ...assignForm, name: e.target.value })}
+                    placeholder="e.g. Homework 1, Midterm"
+                    required
                     className="w-full px-4 h-11 rounded-lg border border-ink-200 text-sm bg-white focus:outline-none focus:border-brand-600 focus:ring-3 focus:ring-brand-100 transition-colors"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-ink-900 mb-1.5">Out of</label>
+                  <label className="block text-sm font-medium text-ink-900 mb-1.5">Category</label>
+                  <select
+                    value={assignForm.category_id}
+                    onChange={(e) => setAssignForm({ ...assignForm, category_id: e.target.value })}
+                    required
+                    className="w-full px-4 h-11 rounded-lg border border-ink-200 text-sm bg-white focus:outline-none focus:border-brand-600 focus:ring-3 focus:ring-brand-100 transition-colors"
+                  >
+                    <option value="">Select category</option>
+                    {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </select>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-sm font-medium text-ink-900 mb-1.5">Score <span className="text-ink-400 font-normal">(optional)</span></label>
+                    <input
+                      type="number"
+                      value={assignForm.grade}
+                      onChange={(e) => setAssignForm({ ...assignForm, grade: e.target.value })}
+                      placeholder="Blank" step="any"
+                      min="0"
+                      className="w-full px-4 h-11 rounded-lg border border-ink-200 text-sm bg-white focus:outline-none focus:border-brand-600 focus:ring-3 focus:ring-brand-100 transition-colors"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-ink-900 mb-1.5">Out of</label>
+                    <input
+                      type="number"
+                      value={assignForm.max_grade}
+                      onChange={(e) => setAssignForm({ ...assignForm, max_grade: e.target.value })}
+                      placeholder="100" step="any"
+                      required min="0.01"
+                      className="w-full px-4 h-11 rounded-lg border border-ink-200 text-sm bg-white focus:outline-none focus:border-brand-600 focus:ring-3 focus:ring-brand-100 transition-colors"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-ink-900 mb-1.5">Due date <span className="text-ink-400 font-normal">(optional)</span></label>
                   <input
-                    type="number"
-                    value={assignForm.max_grade}
-                    onChange={(e) => setAssignForm({ ...assignForm, max_grade: e.target.value })}
-                    placeholder="100" step="any"
-                    required min="0.01"
+                    type="date"
+                    value={assignForm.due_date}
+                    onChange={(e) => setAssignForm({ ...assignForm, due_date: e.target.value })}
                     className="w-full px-4 h-11 rounded-lg border border-ink-200 text-sm bg-white focus:outline-none focus:border-brand-600 focus:ring-3 focus:ring-brand-100 transition-colors"
                   />
+                  <p className="text-xs text-ink-400 mt-1.5">
+                    Add a date and this shows on your calendar with a reminder 24 hours before.
+                  </p>
                 </div>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-ink-900 mb-1.5">Due date <span className="text-ink-400 font-normal">(optional)</span></label>
-                <input
-                  type="date"
-                  value={assignForm.due_date}
-                  onChange={(e) => setAssignForm({ ...assignForm, due_date: e.target.value })}
-                  className="w-full px-4 h-11 rounded-lg border border-ink-200 text-sm bg-white focus:outline-none focus:border-brand-600 focus:ring-3 focus:ring-brand-100 transition-colors"
-                />
-                <p className="text-xs text-ink-400 mt-1.5">
-                  Add a date and this shows on your calendar with a reminder 24 hours before.
-                </p>
-              </div>
-              <label className="flex items-center gap-2.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={assignForm.is_exam}
-                  onChange={(e) => setAssignForm({ ...assignForm, is_exam: e.target.checked })}
-                  className="h-4 w-4 rounded border-ink-200 text-brand-600 focus:ring-brand-100"
-                />
-                <span className="text-sm text-ink-900">This is an exam</span>
-              </label>
-              <div className="flex gap-3 pt-1">
-                <button type="button" onClick={() => setShowAssignModal(false)} className="flex-1 border border-ink-200 text-ink-900 h-11 rounded-lg text-sm font-medium hover:bg-brand-50">Cancel</button>
-                <button type="submit" disabled={saving} className="flex-1 bg-brand-600 text-white h-11 rounded-lg text-sm font-medium hover:bg-brand-700 disabled:opacity-50">
-                  {saving ? "Saving..." : "Add grade"}
-                </button>
-              </div>
+                <label className="flex items-center gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={assignForm.is_exam}
+                    onChange={(e) => setAssignForm({ ...assignForm, is_exam: e.target.checked })}
+                    className="h-4 w-4 rounded border-ink-200 text-brand-600 focus:ring-brand-100"
+                  />
+                  <span className="text-sm text-ink-900">This is an exam</span>
+                </label>
+                {assignmentError && <p role="alert" className="text-sm text-red-700">{assignmentError}</p>}
+                <div className="flex gap-3 pt-1">
+                  <button type="button" disabled={saving} onClick={() => setDraftId(null)} className="flex-1 border border-ink-200 text-ink-900 h-11 rounded-lg text-sm font-medium hover:bg-brand-50">Cancel</button>
+                  <button type="submit" disabled={saving} className="flex-1 bg-brand-600 text-white h-11 rounded-lg text-sm font-medium hover:bg-brand-700 disabled:opacity-50">
+                    {saving ? "Saving..." : "Add grade"}
+                  </button>
+                </div>
+              </fieldset>
             </form>
           </div>
         </div>

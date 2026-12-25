@@ -117,8 +117,10 @@ Weekly summaries now use current-term graded courses and the dashboard GPA calcu
 
 The private 40-second demo shows the import option without uploading a file. A fictional quiz raises GPA from 3.00 to 3.50. In a separate 390px Chrome test, signup and login used simulated authentication and email. Disposable PostgreSQL ran the staging signup trigger and saved the course once despite a lost response and retry. A 9.5/10 quiz persisted as 95% after reload and the dashboard showed 4.00.
 
+A lost category response followed by a retry left one Quizzes category at 100%. Manual grade entry keeps the draft in the open form and reuses its ID until confirmation or dismissal. Local Chrome interrupted a quiz before writing, dropped the next response after commit and changed 8/10 to 9.5/10 on retry. Only one quiz persisted. A separate failure updating the average recovered through **Retry average** with no extra assignment write. Reload showed 95% and the dashboard showed 4.00. Closing or refreshing the form ends draft recovery.
+
 ## Next
 
-Start in `web/src/app/(dashboard)/courses/[id]/page.tsx`. Preserve the manual grade draft when saving fails. Extend `web/tests/browser/first-course.mjs` to simulate failure before the write and response loss after commit. Verify that retry saves exactly one assignment and that the grade and GPA survive reload.
+Extend the local phone walkthrough to create an upcoming exam with no grade, record a zero and verify the GPA after reload. Check recovery when the response to scoring an existing assignment is lost. Keep all data fictional.
 
 Follow the [Stripe sandbox rehearsal](STRIPE_STAGING.md) when provider setup is authorized. Recheck owner sign-in before the remaining [hosted checks](HUMAN_ACTION_ITEMS.md). Use a separate fictional course for phone layout, midnight exam dates, retry at the free limit and revocation with an open preview. Preserve both existing courses. Keep paid integrations off during this rehearsal.

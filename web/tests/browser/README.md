@@ -11,7 +11,7 @@ NODE_PATH="$prefix/node_modules" node web/tests/sql/check-access.cjs
 NODE_PATH="$prefix/node_modules" node --test web/tests/sql/stripe-access.mjs
 ```
 
-The first-course check uses a 390px Chrome viewport with simulated authentication, email and API transport. The staging schema runs in disposable PostgreSQL. The test drops the response after committing a course, retries and checks that only one course exists. It records a 9.5/10 quiz and verifies the 95% grade after reload, 4.00 dashboard GPA and first week of activity.
+The first-course check uses a 390px Chrome viewport with simulated authentication, email and API transport. The staging schema runs in disposable PostgreSQL. The test drops the response after committing a course and again after committing a category. It retries each and checks for a single course and a single category at 100%. It interrupts a quiz save before writing and again after commit, corrects the score to 9.5/10 and checks that all three attempts share one ID. It then fails the course average update and checks that retrying the average sends no additional assignment write. It verifies the 95% grade after reload, 4.00 dashboard GPA and first week of activity.
 
 The badge check simulates unavailable history, recovery and reload with a stale course average. It expects the first grade and Dean’s List to sync once.
 

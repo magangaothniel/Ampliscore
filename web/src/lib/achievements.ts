@@ -9,6 +9,7 @@
  * move to a server route first.
  */
 
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { semesterGpa, type GradedCourse } from './gpa';
 import { isCurrentTerm } from './terms';
 
@@ -98,7 +99,7 @@ export function weeksBetween(a: string, b: string): number | null {
  * streak. Same week is a no-op, consecutive week increments, a gap resets to 1.
  * Cannot be backfilled, so every existing user starts from 1.
  */
-export async function touchWeeklyStreak(supabase: any, userId: string): Promise<number> {
+export async function touchWeeklyStreak(supabase: SupabaseClient, userId: string): Promise<number> {
   const { data: profile } = await supabase
     .from("profiles")
     .select("last_active_week, week_streak")
@@ -130,11 +131,11 @@ export async function touchWeeklyStreak(supabase: any, userId: string): Promise<
  * A grade of 0 means "nothing entered yet" and is not treated as a low point.
  */
 export async function persistCourseGrade(
-  supabase: any,
+  supabase: SupabaseClient,
   courseId: string,
   grade: number
-): Promise<void> {
-  const patch: Record<string, any> = { current_grade: grade };
+): Promise<boolean> {
+  const patch: Record<string, number> = { current_grade: grade };
 
   if (grade > 0) {
     const { data: course } = await supabase
@@ -149,7 +150,8 @@ export async function persistCourseGrade(
     }
   }
 
-  await supabase.from("courses").update(patch).eq("id", courseId);
+  const { data, error } = await supabase.from("courses").update(patch).eq("id", courseId).select("id").single();
+  return !error && data?.id === courseId;
 }
 
 
@@ -163,7 +165,7 @@ type Course = GradedCourse & { semester: string; year: number; lowest_grade: num
 type Assignment = { course_id: string; grade: number | null; created_at: string };
 
 export async function evaluateAchievements(
-  supabase: any,
+  supabase: SupabaseClient,
   userId: string,
   courses: Course[],
   assignments: Assignment[],
