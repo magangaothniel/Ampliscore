@@ -27,7 +27,11 @@ The 390px recipient signs in in a second tab, copies a setup without grades, ret
 
 The Stripe integration check can run independently from the repository root with only PGlite and the web dependencies. It uses the Stripe SDK to sign fictional events locally, the actual webhook handler and migrated database functions, and a simulated Supabase transport. It needs no credentials or running server.
 
-The separate public calculator check uses the live website in an isolated Chrome context. It edits fictional inputs only and checks both signup links without creating an account. Run it with `NODE_PATH="$prefix/node_modules" node --test web/tests/browser/calculators.mjs`.
+Run the signed-out checks separately against production and ordinary staging. Skip the disabled-checkout assertion during an authorized billing rehearsal. Fresh Chrome contexts block service workers, third-party requests, API routes and non-GET requests. The tests open signup, login and password reset forms without submitting them. They check both calculators with fictional inputs, the homepage at 390px and 1440px, and staging checkout and indexing settings. Verify deployment revisions separately.
+
+```sh
+NODE_PATH="$prefix/node_modules" node --test --test-concurrency=1 web/tests/browser/calculators.mjs web/tests/browser/launch.mjs
+```
 
 The local sharing test compares a late Pacific exam against Central time and verifies both copied dates on the recipient’s calendar.
 

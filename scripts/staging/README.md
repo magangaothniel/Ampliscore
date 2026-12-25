@@ -2,7 +2,7 @@
 
 For the original 11-table staging project, run [achievements.sql](achievements.sql) once in the staging SQL Editor. This adds the missing badge history table. Refresh the dashboard twice to check first-grade recognition and persistence. Never rerun the bootstrap on this project.
 
-Use [readiness.sql](readiness.sql) for an aggregate configuration check. Follow the [owner checklist](../../docs/HUMAN_ACTION_ITEMS.md) for the separate rating closure migration on existing projects. The report checks configuration only. It cannot confirm job execution or storage deletion.
+Use [readiness.sql](readiness.sql) for an aggregate configuration check. Follow the [owner checklist](../../docs/HUMAN_ACTION_ITEMS.md) for the separate rating closure migration on existing projects. The report checks the six academic foreign keys used for account closure and reads the latest completed expiry job from pg_cron. Use the SQL Editor with access to job history. Missing or inaccessible history needs separate review. A successful job alone cannot confirm a specific student’s entitlement or storage deletion.
 
 # Empty staging database
 

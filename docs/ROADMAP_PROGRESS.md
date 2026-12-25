@@ -156,8 +156,14 @@ GitHub reported 143 open alerts across web (14), mobile (110), Azure API (1) and
 
 All four clean installs passed with scripts disabled. Verified TypeScript, 46 web tests, seven local Chrome workflows, eight sidecar tests including quota, seven Functions tests, six mobile tests, offline iOS JavaScript export without bytecode, and disposable database checks. Azure host registration, native device testing and provider activation remain separate. The public homepage showed registration without beta recruitment. Staging checkout was disabled and returned the noindex header.
 
+## Signed-out launch walkthrough
+
+GitHub reported both Vercel deployments successful for a246072. On December 25, live Chrome checks at 390px and 1440px in America/Chicago verified homepage links, signup and login forms, both calculators and no beta invitation. GPA and final-grade examples passed. Staging login and upgrade returned noindex headers. Checkout was disabled and the password request form opened. No account submissions or provider requests were needed. Repeat using the [browser instructions](../web/tests/browser/README.md).
+
+The staging report now distinguishes a configured schedule from the latest completed expiry job and checks academic deletion cascades. Disposable PostgreSQL covered missing history, stale and failed runs, an unrelated job, an in-progress run and a missing foreign key. Hosted results remain pending.
+
 ## Next
 
-Run the [final student walkthrough](HUMAN_ACTION_ITEMS.md) on the deployed revision. Keep provider activation separate. No paid scans or public posts.
+Run the [staging readiness report](../scripts/staging/readiness.sql) in the existing staging project and complete the signed-in [student walkthrough](HUMAN_ACTION_ITEMS.md) with a controlled inbox. Keep provider activation separate. No paid scans or public posts.
 
 Follow the [Stripe sandbox rehearsal](STRIPE_STAGING.md) when provider setup is authorized. Recheck owner sign-in before the remaining [hosted checks](HUMAN_ACTION_ITEMS.md). Use a separate fictional course for phone layout, midnight exam dates, retry at the free limit and revocation with an open preview. Preserve both existing courses. Keep paid integrations off during this rehearsal.

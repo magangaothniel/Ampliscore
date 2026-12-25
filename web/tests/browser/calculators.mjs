@@ -1,14 +1,11 @@
 // Public smoke test. Only edit the example inputs, never submit a signup.
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
+import { publicBrowser, signedOutPage, site } from "./public-page.mjs";
 import test from "node:test";
-const { chromium } = createRequire(import.meta.url)("playwright-core");
 
 test("public calculators work without login at phone and desktop widths", async t => {
-  const browser = await chromium.launch({ channel: "chrome", headless: true });
-  t.after(() => browser.close());
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-  const site = "https://ampliscore.app";
+  const browser = await publicBrowser(t);
+  const page = await signedOutPage(browser, 390);
   const result = page.locator('main [aria-live="polite"]');
   async function checkLayout() {
     assert.equal(await page.locator('main a[href="/register"]').count(), 1);

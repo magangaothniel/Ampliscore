@@ -109,16 +109,25 @@ test("bootstrap an empty staging database and exercise app permissions",async t=
 test("aggregate readiness report distinguishes configured jobs from missing safeguards", async t => {
   const db = await stagingDatabase(t);
   await db.exec(`create view cron.job as
-    select job as jobname, schedule, command, true as active from cron.jobs`);
+    select 1 as jobid, job as jobname, schedule, command, true as active from cron.jobs;
+    create table cron.job_run_details(jobid int, runid serial, status text, end_time timestamptz)`);
   const query = readFileSync(new URL("readiness.sql", import.meta.url), "utf8");
   const report = async () => (await db.query(query)).rows[0];
   const expected = {expected_rls:true, staging_triggers:true, expiry_configured:true,
-    rating_unlink:true, pending:0, overdue:0};
+    academic_cascades:true, expiry_last_completed:"no history", rating_unlink:true, pending:0, overdue:0};
   assert.deepEqual(await report(), expected);
-  await db.exec(`update cron.jobs set schedule='0 * * * *';
+  await db.exec(`insert into cron.job_run_details(jobid,status,end_time) values
+    (1,'succeeded',now()-interval '11 minutes'),(2,'succeeded',now())`);
+  assert.equal((await report()).expiry_last_completed, "stale");
+  await db.exec(`insert into cron.job_run_details(jobid,status,end_time) values
+    (1,'succeeded',now()-interval '4 minutes'),(1,'running',null)`);
+  assert.equal((await report()).expiry_last_completed, "succeeded");
+  await db.exec(`insert into cron.job_run_details(jobid,status,end_time) values (1,'failed',now());
+    alter table public.assignments drop constraint assignments_category_id_fkey;
+    update cron.jobs set schedule='0 * * * *';
     alter table public.profiles disable trigger zzz_referral_month;
     alter table public.professor_ratings alter column user_id set not null;
     insert into public.syllabus_cleanup(owner_id,closed_at) values(gen_random_uuid(), now()-interval '49 hours')`);
   assert.deepEqual(await report(), {...expected, staging_triggers:false, expiry_configured:false,
-    rating_unlink:false, pending:1, overdue:1});
+    academic_cascades:false, expiry_last_completed:"unsuccessful", rating_unlink:false, pending:1, overdue:1});
 });
