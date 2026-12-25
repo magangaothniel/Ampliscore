@@ -162,8 +162,14 @@ GitHub reported both Vercel deployments successful for a246072. On December 25, 
 
 The staging report now distinguishes a configured schedule from the latest completed expiry job and checks academic deletion cascades. Disposable PostgreSQL covered missing history, stale and failed runs, an unrelated job, an in-progress run and a missing foreign key. Hosted results remain pending.
 
+## December 25 billing preparation
+
+The owner reported successful signup, password recovery and the grade walkthrough. The owner deferred further manual checks. The individual SQL values, phone sharing limits and hosted billing results remain unconfirmed.
+
+The homepage and upgrade page use the same plan prices as checkout. The pass flag controls semester and annual visibility. The sandbox catalog command previews definitions offline and can create missing prices in a dedicated test account after approval. Only the preview and simulated provider tests were run. Settings now distinguishes timed, complimentary, Apple and Stripe access without assuming monthly billing. Retrying the same plan while the upgrade page remains open reuses its Stripe idempotency key. Reloading or opening another tab starts a separate attempt.
+
 ## Next
 
-Run the [staging readiness report](../scripts/staging/readiness.sql) in the existing staging project and complete the signed-in [student walkthrough](HUMAN_ACTION_ITEMS.md) with a controlled inbox. Keep provider activation separate. No paid scans or public posts.
+Provider setup remains separate. Keep paid scans and publication on hold. The [activation checklist](HUMAN_ACTION_ITEMS.md) covers the unverified database results and dashboard steps.
 
 Follow the [Stripe sandbox rehearsal](STRIPE_STAGING.md) when provider setup is authorized. Recheck owner sign-in before the remaining [hosted checks](HUMAN_ACTION_ITEMS.md). Use a separate fictional course for phone layout, midnight exam dates, retry at the free limit and revocation with an open preview. Preserve both existing courses. Keep paid integrations off during this rehearsal.

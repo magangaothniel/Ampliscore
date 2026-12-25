@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import * as billingPlans from "../src/lib/billingPlans.ts";
 import { loadStripeHandler } from "./stripe-handler.mjs";
 
 // Load the real route handlers without importing a provider SDK or reading
@@ -14,6 +15,7 @@ function fixture(route, options = {}) {
     ...options.env,
   };
   const calls = [];
+  const requestOptions = [];
   const user = options.signedOut ? null : { id: "student", email: "student@example.invalid" };
   const profile = { id: "student", is_pro: false, ...options.profile };
   const db = {
@@ -57,7 +59,8 @@ function fixture(route, options = {}) {
         ...options.price,
       };
     } };
-    checkout = { sessions: { create: async params => {
+    checkout = { sessions: { create: async (params, settings) => {
+      requestOptions.push(settings);
       calls.push(params);
       return { url: "https://checkout.example.invalid" };
     } } };
@@ -66,6 +69,7 @@ function fixture(route, options = {}) {
   const modules = {
     "next/server": { NextResponse: Response },
     stripe: StripeFixture,
+    "@/lib/billingPlans": billingPlans,
     "@/lib/supabase-server": { createServerSupabaseClient: async () => db },
     "@supabase/supabase-js": { createClient: () => db },
   };
@@ -73,7 +77,7 @@ function fixture(route, options = {}) {
   const post = body => handler(new Request("https://example.invalid", {
     method: "POST", body: JSON.stringify(body),
   }));
-  return { post, calls, profile };
+  return { post, calls, profile, requestOptions };
 }
 
 test("monthly and annual renew while a semester uses a one-time payment", async () => {
@@ -219,4 +223,43 @@ test("sandbox rejects a mismatched price before starting checkout and recovers a
     assert.equal(calls.length, 1);
     assert.equal(calls[0].line_items[0].price, plan + "-fixture");
   }
+});
+
+test("retries reuse one Stripe key per account, plan and checkout attempt", async () => {
+  const {post, requestOptions} = fixture("checkout");
+  const attempt = "10101010-1010-4101-8101-101010101010";
+  for (const plan of ["annual", "annual", "semester"]) {
+    assert.equal((await post({plan, attempt})).status, 200);
+  }
+  assert.equal(requestOptions[0].idempotencyKey, "checkout-student-annual-" + attempt);
+  assert.deepEqual(requestOptions[0], requestOptions[1]);
+  assert.notDeepEqual(requestOptions[2], requestOptions[1]);
+  assert.equal((await post({plan:"annual", attempt:"invalid"})).status, 400);
+  assert.equal(requestOptions.length,3);
+});
+
+test("a missing plan, active Pro account or mismatched price cannot create a checkout", async () => {
+  for (const [options, body, status] of [
+    [{}, {}, 400], [{}, {plan:"constructor"}, 400],
+    [{env:{NEXT_PUBLIC_PASSES:"false"},profile:{is_pro:true}}, {plan:"monthly"}, 409],
+    [{writeError:true}, {plan:"monthly"}, 409],
+    [{price:{unit_amount:499}}, {plan:"annual"}, 503],
+    [{price:{type:"recurring"}}, {plan:"semester"}, 503],
+  ]) {
+    const {post,calls}=fixture("checkout",options);
+    assert.equal((await post(body)).status,status);
+    assert.equal(calls.length,0);
+  }
+});
+
+test("settings follows the source of Pro access and never assumes monthly billing", () => {
+  const details = (pro_source, staging=false) => billingPlans.billingDetails({is_pro:true, pro_source}, staging);
+  assert.equal(details("stripe").portal,true);
+  assert.equal(details("stripe",true).portal,false);
+  assert.doesNotMatch(details("stripe").detail,/monthly|4\.99/i);
+  for (const source of ["apple","grant","timed"]) assert.equal(details(source).portal,false);
+  assert.match(details("apple").detail,/App Store/);
+  assert.match(details("timed").detail,/does not renew/);
+  assert.equal(billingPlans.billingDetails(null,false).title,"Plan unavailable");
+  assert.equal(billingPlans.billingDetails({is_pro:false},false).title,"Free plan");
 });

@@ -11,7 +11,7 @@ NODE_PATH="$prefix/node_modules" node web/tests/sql/check-access.cjs
 NODE_PATH="$prefix/node_modules" node --test --test-concurrency=1 web/tests/sql/stripe-access.mjs web/tests/sql/account-closure.mjs web/tests/sql/cleanup.mjs scripts/staging/check.mjs
 ```
 
-The homepage check covers registration, both calculators, no beta recruitment and horizontal fit at 390px and 1280px. The checkout check enables passes only in its child process, intercepts checkout, simulates a connection failure, waits through the 15-second pending state and confirms Pro on retry without a new purchase.
+The homepage check covers registration, both calculators, no beta recruitment and horizontal fit at 390px and 1280px. The checkout check enables passes only in its child process, intercepts checkout, simulates a connection failure, waits through the 15-second pending state and confirms Pro on retry without a new purchase. It checks the two pass prices on the homepage, the same attempt ID on retry, provider-specific Settings and recovery from a failed billing portal request.
 
 The recovery test runs the browser SDK at 390px with simulated delivery and local Auth responses. It checks request throttling, the update URL, an expired link and its replacement, mismatched passwords, retry after an update error, and a fresh login. Opening the update page without a code should show the expired link message. The separate confirmation page should route a signed-in student without a university to onboarding. Hosted mail delivery and external OAuth still need separate checks.
 

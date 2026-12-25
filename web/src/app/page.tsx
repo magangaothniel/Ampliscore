@@ -1,4 +1,5 @@
 import { passesEnabled } from "@/lib/planAccess";
+import { priceLabel, passLabels } from "@/lib/billingPlans";
 import GpaExample from "@/components/GpaExample";
 import Link from "next/link";
 
@@ -129,8 +130,14 @@ export default function LandingPage() {
           <div className="bg-brand-800 rounded-xl p-6">
             <h3 className="font-medium text-white text-lg mb-1">Pro</h3>
             <div className="font-display text-3xl font-bold text-white tnum mb-5">
-              $4.99<span className="text-sm text-brand-300 font-normal font-sans">/mo</span>
+              {priceLabel("monthly")}<span className="text-sm text-brand-300 font-normal font-sans">/mo</span>
             </div>
+            {passesEnabled && (
+              <div className="mb-5 space-y-1 text-sm text-brand-100">
+                <p>{passLabels.semester}</p>
+                <p>{passLabels.annual}</p>
+              </div>
+            )}
             {["Everything in Free", "Unlimited courses", "Final grade estimates", ...(passesEnabled ? ["GPA planner", "Additional syllabus scans"] : [])].map((f) => (
               <div key={f} className="flex items-start gap-2 text-sm text-brand-100 mb-2.5">
                 <span className="text-white mt-0.5">✓</span> {f}
@@ -139,7 +146,7 @@ export default function LandingPage() {
             <Link href="/register" className="block text-center mt-6 bg-white text-brand-800 py-2.5 rounded-lg text-sm font-medium hover:bg-brand-50 transition-colors">
               Get Pro
             </Link>
-            <p className="text-xs text-brand-300 text-center mt-3">Cancel anytime.</p>
+            <p className="text-xs text-brand-300 text-center mt-3">{passesEnabled ? "Monthly and annual plans renew until canceled. The Semester Pass does not renew." : "Cancel anytime."}</p>
           </div>
         </div>
       </section>

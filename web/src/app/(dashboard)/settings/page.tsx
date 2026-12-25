@@ -3,11 +3,15 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase";
+import { billingDetails, type BillingProfile } from "@/lib/billingPlans";
 import DeleteAccountModal from "@/components/DeleteAccountModal";
 
 export default function SettingsPage() {
   const router = useRouter();
-  const [profile, setProfile] = useState<any>(null);
+  const [profile, setProfile] = useState<BillingProfile | null>(null);
+  const billing = billingDetails(profile, process.env.ISOLATED_STAGING === "true");
+  const [portalLoading, setPortalLoading] = useState(false);
+  const [portalError, setPortalError] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -15,16 +19,22 @@ export default function SettingsPage() {
   const [errorMsg, setErrorMsg] = useState("");
   const [passwordForm, setPasswordForm] = useState({ newPassword: "", confirmPassword: "" });
 
-  useEffect(() => { fetchProfile(); }, []);
-
-  const fetchProfile = async () => {
-    const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) { router.push("/login"); return; }
-    const { data } = await supabase.from("profiles").select("*").eq("id", user.id).single();
-    setProfile({ ...data, email: user.email });
-    setLoading(false);
-  };
+  useEffect(() => {
+    let active = true;
+    async function fetchProfile() {
+      const supabase = createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!active) return;
+      if (!user) { router.push("/login"); return; }
+      const { data, error } = await supabase.from("profiles").select("*").eq("id", user.id).single();
+      if (active) {
+        setProfile(error ? null : data);
+        setLoading(false);
+      }
+    }
+    void fetchProfile();
+    return () => { active = false; };
+  }, [router]);
 
   const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,10 +56,18 @@ export default function SettingsPage() {
   };
 
   const handleManageSubscription = async () => {
-    const res = await fetch("/api/stripe/portal", { method: "POST" });
-    const data = await res.json();
-    if (data.url) window.location.href = data.url;
-    else setErrorMsg("Could not open billing portal. Please contact support.");
+    setPortalLoading(true);
+    setPortalError("");
+    try {
+      const res = await fetch("/api/stripe/portal", { method: "POST", signal: AbortSignal.timeout(20000) });
+      const data = await res.json();
+      if (!res.ok || !data.url) throw new Error();
+      window.location.assign(data.url);
+    } catch {
+      setPortalError("Could not open billing. Try again or contact support.");
+    } finally {
+      setPortalLoading(false);
+    }
   };
 
   if (loading) return (
@@ -115,21 +133,21 @@ export default function SettingsPage() {
         <h2 className="font-medium text-ink-900 mb-4">Subscription</h2>
         <div className="flex items-center justify-between mb-4">
           <div>
-            <div className="text-sm font-medium text-ink-900">{profile?.is_pro ? "Pro plan" : "Free plan"}</div>
-            <div className="text-xs text-ink-400 mt-0.5">{profile?.is_pro ? "$4.99/month · Billed monthly" : "Up to 4 courses"}</div>
+            <div className="text-sm font-medium text-ink-900">{billing.title}</div>
+            <div className="text-xs text-ink-400 mt-0.5">{billing.detail}</div>
           </div>
-          {!profile?.is_pro && (
+          {profile?.is_pro === false && (
             <Link href="/upgrade" className="bg-brand-600 text-white px-4 h-10 rounded-lg text-sm font-medium hover:bg-brand-700 transition-colors">
               Upgrade →
             </Link>
           )}
         </div>
-        {profile?.is_pro && (
+        {billing.portal && (
           <div className="border-t border-ink-100 pt-4">
-            <p className="text-xs text-ink-400 mb-3">You can cancel anytime. Your Pro access continues until the end of your billing period.</p>
-            <button onClick={handleManageSubscription}
+            {portalError && <p role="alert" className="text-sm text-bad mb-3">{portalError}</p>}
+            <button disabled={portalLoading} onClick={handleManageSubscription}
               className="border border-ink-200 text-brand-700 px-4 py-2 rounded-xl text-sm font-medium hover:bg-brand-50 transition-colors">
-              Manage or cancel subscription →
+              {portalLoading ? "Opening billing…" : "Manage or cancel subscription →"}
             </button>
           </div>
         )}

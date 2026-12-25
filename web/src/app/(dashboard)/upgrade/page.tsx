@@ -1,6 +1,7 @@
 "use client";
 import { passesEnabled } from "@/lib/planAccess";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { priceLabel, passLabels, type Plan } from "@/lib/billingPlans";
 import Link from "next/link";
 
 const FREE_FEATURES = [
@@ -20,21 +21,31 @@ const PRO_FEATURES = [
 export default function UpgradePage() {
   const staging = process.env.ISOLATED_STAGING === "true";
   const unavailable = staging && process.env.STAGING_BILLING_ENABLED !== "true";
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState<Plan | null>(null);
   const [error, setError] = useState("");
+  const attempts = useRef<Partial<Record<Plan, string>>>({});
 
-  const handleUpgrade = async (plan: "monthly" | "semester" | "annual") => {
-    setLoading(true);
+  const handleUpgrade = async (plan: Plan) => {
+    if (loading || unavailable) return;
+    setLoading(plan);
     setError("");
     try {
-      const res = await fetch("/api/stripe/checkout", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({plan}) });
+      const attempt = attempts.current[plan] ??= crypto.randomUUID();
+      const res = await fetch("/api/stripe/checkout", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plan, attempt }), signal: AbortSignal.timeout(30000),
+      });
       const data = await res.json();
-      if (data.url) window.location.href = data.url;
-      else setError(data.error || "Something went wrong");
+      if (res.ok && data.url) {
+        window.location.assign(data.url);
+        return;
+      }
+      setError(data.error || "Checkout unavailable. Please try again.");
     } catch {
       setError("Failed to connect to payment system");
+    } finally {
+      setLoading(null);
     }
-    setLoading(false);
   };
 
   return (
@@ -76,7 +87,7 @@ export default function UpgradePage() {
 
           <div className="bg-brand-600 rounded-2xl p-6 relative">
             <h2 className="text-lg font-medium text-white mb-1">Pro</h2>
-            <div className="text-3xl font-medium text-white mb-1">$4.99<span className="text-sm text-purple-300 font-normal">/month</span></div>
+            <div className="text-3xl font-medium text-white mb-1">{priceLabel("monthly")}<span className="text-sm text-purple-300 font-normal">/month</span></div>
             <p className="text-sm text-purple-200 mb-6">For students tracking more than four classes</p>
             <div className="space-y-3 mb-6">
               {PRO_FEATURES.map((f) => (
@@ -86,14 +97,18 @@ export default function UpgradePage() {
                 </div>
               ))}
             </div>
-            {error && <div className="bg-red-100 text-bad text-xs px-3 py-2 rounded-xl mb-3">{error}</div>}
-            <button onClick={() => handleUpgrade("monthly")} disabled={loading || unavailable}
+            {error && <div role="alert" className="bg-red-100 text-bad text-xs px-3 py-2 rounded-xl mb-3">{error}</div>}
+            <button onClick={() => handleUpgrade("monthly")} disabled={!!loading || unavailable}
               className="w-full bg-white text-brand-700 py-3 rounded-xl text-sm font-medium hover:bg-brand-50 transition-colors disabled:opacity-50">
-              {loading ? "Redirecting to checkout..." : "Upgrade to Pro — $4.99/mo"}
+              {loading === "monthly" ? "Opening checkout…" : `Upgrade to Pro — ${priceLabel("monthly")}/mo`}
             </button>
             {passesEnabled && <div className="mt-3 space-y-3 text-sm text-white">
-              <button className="w-full rounded-xl border p-3" disabled={loading || unavailable} onClick={() => handleUpgrade("semester")}>Semester Pass · $12.99 once for 4 months</button>
-              <button className="w-full rounded-xl border p-3" disabled={loading || unavailable} onClick={() => handleUpgrade("annual")}>Annual Pass · $24.99/year</button>
+              {(["semester", "annual"] as const).map(plan => (
+                <button key={plan} className="w-full rounded-xl border p-3 disabled:opacity-50"
+                  disabled={!!loading || unavailable} onClick={() => handleUpgrade(plan)}>
+                  {loading === plan ? "Opening checkout…" : passLabels[plan]}
+                </button>
+              ))}
             </div>}
             <p className="text-xs text-white text-center mt-3">{passesEnabled ? "Monthly and annual plans renew until canceled. The Semester Pass ends after four months." : "Renews monthly until canceled."}</p>
           </div>
