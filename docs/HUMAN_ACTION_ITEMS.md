@@ -1,7 +1,16 @@
 # Activation checklist
 
+## Calendar and account checks for the owner
+
+1. In Vercel open **ampliscore-staging → Deployments**. Confirm the current main deployment includes the calendar update. Open its staging domain on a phone. Sign in with a fictional student and use a separate test course with one category at 100%.
+2. In **Calendar**, choose tomorrow, add an exam worth 10 points and select the category. Check the date in the course and **Due tomorrow** on the dashboard. Record 9/10 in Calendar, refresh, and confirm the course shows 90% and the dashboard no longer lists the exam under Due next. Leave the existing QA courses unchanged.
+3. For password recovery use a staging account with an inbox you control. In Supabase **ampliscore-staging → Authentication → URL Configuration**, confirm the staging domain and the two redirects below. Open **Log in → Forgot password**, request one reset, follow the email link and verify the browser stays on staging. Choose a unique test password and confirm a fresh login. Keep the link and password private. If email is unavailable, record that delivery is pending.
+4. In Vercel inspect the existing web project’s **Settings → Cron Jobs** read-only. Confirm the reminders path is scheduled daily at 14:00 UTC. In Supabase Table Editor verify the assignments table has a nullable reminder_sent_at timestamp. Do not manually run the route or enable delivery on staging. When a separately authorized delivery test is available, use only a controlled test inbox and check the provider event and timestamp after acceptance.
+
+## Activation status
+
 - [x] Live public calculator interactions and sitemap entries verified.
-- [x] Recorded the private [January 5 demo](DEMO.md) using fictional data and reviewed all 15 screens. All 960 decoded frames were compared with the timed screens at reduced resolution. Ready to share as a GPA and finals preview. Publication remains pending.
+- [x] Recorded the private [January 5 demo](DEMO.md) using fictional data and reviewed all 15 screens. All 960 decoded frames were compared with the timed screens at reduced resolution. Hold the preview. The official launch video is complete and private. Publish only after the final launch decision.
 - [x] Rehearsed signup through first grade locally at phone width with simulated authentication and email. A retry after a lost course response produced one course.
 
 - [x] Verified category retry and local manual grade recovery before and after commit, including a corrected score and an independent average retry.

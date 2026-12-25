@@ -2,11 +2,11 @@ import { Resend } from "resend";
 import { createClient } from "@supabase/supabase-js";
 import { createHmac } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { sendPushNotifications, dueTomorrowMessage } from "@/lib/expoPush";
+import { sendPushNotifications, dueSoonMessage } from "@/lib/expoPush";
 
 const resend = new Resend(process.env.RESEND_API_KEY || "re_build_placeholder");
 
-function esc(s: any) {
+function esc(s: unknown) {
   return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
@@ -40,8 +40,8 @@ function reminderHtml(
 
   const heading =
     items.length === 1
-      ? "One thing is due tomorrow"
-      : `${items.length} things are due tomorrow`;
+      ? "One item is due soon"
+      : `${items.length} items are due soon`;
 
   return `
   <div style="background:#F5F3FF;padding:40px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
@@ -82,11 +82,16 @@ export async function GET(req: NextRequest) {
     authHeader === `Bearer ${process.env.CRON_SECRET}` ||
     (querySecret && querySecret === process.env.CRON_SECRET);
 
-  if (!authorised) {
+  if (!process.env.CRON_SECRET || !authorised) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const dryRun = req.nextUrl.searchParams.get("dry") === "1";
+
+  const digestSecret = process.env.DIGEST_SECRET;
+  if (!dryRun && !digestSecret) {
+    return NextResponse.json({ error: "Reminder configuration incomplete" }, { status: 503 });
+  }
 
   const admin = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -118,7 +123,7 @@ export async function GET(req: NextRequest) {
   }
 
   // Group by user so somebody with four things due gets one email, not four.
-  const byUser = new Map<string, any[]>();
+  const byUser = new Map<string, typeof due>();
   for (const row of due) {
     const list = byUser.get(row.user_id) || [];
     list.push(row);
@@ -126,15 +131,17 @@ export async function GET(req: NextRequest) {
   }
 
   const userIds = [...byUser.keys()];
-  const courseIds = [...new Set(due.map((d: any) => d.course_id).filter(Boolean))];
+  const courseIds = [...new Set(due.map(d => d.course_id).filter(Boolean))];
 
   const [{ data: profiles }, { data: courses }, { data: tokens }] = await Promise.all([
     admin.from("profiles").select("id, email, full_name, digest_enabled").in("id", userIds),
-    courseIds.length
-      ? admin.from("courses").select("id, name, color").in("id", courseIds)
-      : Promise.resolve({ data: [] as any[] }),
+    admin.from("courses").select("id, name, color").in("id", courseIds),
     admin.from("push_tokens").select("token, user_id").in("user_id", userIds),
   ]);
+
+  if (!profiles || !courses) {
+    return NextResponse.json({ error: "Reminder data unavailable" }, { status: 503 });
+  }
 
   // A student can have more than one device registered.
   const tokensByUser = new Map<string, string[]>();
@@ -144,7 +151,7 @@ export async function GET(req: NextRequest) {
     tokensByUser.set(row.user_id, list);
   }
 
-  const courseById = new Map((courses || []).map((c: any) => [c.id, c]));
+  const courseById = new Map(courses.map(c => [c.id, c]));
   const results: { user: string; status: string; count: number; pushed?: number }[] = [];
 
   if (dryRun) {
@@ -152,10 +159,10 @@ export async function GET(req: NextRequest) {
       dryRun: true,
       users: userIds.length,
       assignments: due.length,
-      preview: (profiles || []).map((p: any) => ({
-        email: p.email,
+      preview: profiles.map(p => ({
+        emailEnabled: !!p.email && p.digest_enabled !== false,
         devices: (tokensByUser.get(p.id) || []).length,
-        items: (byUser.get(p.id) || []).map((a: any) => a.name),
+        items: (byUser.get(p.id) || []).length,
       })),
     });
   }
@@ -165,8 +172,8 @@ export async function GET(req: NextRequest) {
   for (const profile of profiles || []) {
     const rows = byUser.get(profile.id) || [];
 
-    const items = rows.map((a: any) => {
-      const c: any = courseById.get(a.course_id);
+    const items = rows.map(a => {
+      const c = courseById.get(a.course_id);
       return {
         name: a.name,
         course: c?.name || "Your course",
@@ -181,7 +188,7 @@ export async function GET(req: NextRequest) {
     let pushed = 0;
     const deviceTokens = tokensByUser.get(profile.id) || [];
     if (deviceTokens.length > 0) {
-      const { title, body } = dueTomorrowMessage(items);
+      const { title, body } = dueSoonMessage(items);
       const outcome = await sendPushNotifications(
         deviceTokens.map((t) => ({ to: t, title, body, data: { screen: "Calendar" } }))
       );
@@ -198,8 +205,8 @@ export async function GET(req: NextRequest) {
         await admin
           .from("assignments")
           .update({ reminder_sent_at: new Date().toISOString() })
-          .in("id", rows.map((a: any) => a.id));
-        results.push({ user: profile.id, status: "pushed only", count: items.length });
+          .in("id", rows.map(a => a.id));
+        results.push({ user: profile.id, status: "pushed only", count: items.length, pushed });
       } else {
         results.push({
           user: profile.id,
@@ -210,7 +217,7 @@ export async function GET(req: NextRequest) {
       continue;
     }
 
-    const sig = createHmac("sha256", process.env.DIGEST_SECRET || "")
+    const sig = createHmac("sha256", digestSecret!)
       .update(profile.id)
       .digest("hex")
       .slice(0, 32);
@@ -219,27 +226,28 @@ export async function GET(req: NextRequest) {
     const firstName = profile.full_name?.split(" ")[0] || "there";
     const subject =
       items.length === 1
-        ? `Due tomorrow: ${items[0].name}`
-        : `${items.length} things due tomorrow`;
+        ? `Due soon: ${items[0].name}`
+        : `${items.length} items due soon`;
 
     try {
-      await resend.emails.send({
+      const delivery = await resend.emails.send({
         from: "Ampliscore <reminders@ampliscore.app>",
         to: profile.email,
         subject,
         html: reminderHtml(firstName, items, unsubscribeUrl),
       });
 
+      if (delivery.error || !delivery.data?.id) throw new Error("Unconfirmed reminder delivery");
+
       // Stamped only after a confirmed send, so a failure retries tomorrow
       // rather than marking the assignment done and never warning anyone.
       await admin
         .from("assignments")
         .update({ reminder_sent_at: new Date().toISOString() })
-        .in("id", rows.map((a: any) => a.id));
+        .in("id", rows.map(a => a.id));
 
       results.push({ user: profile.id, status: "sent", count: items.length, pushed });
-    } catch (e: any) {
-      console.error("Reminder failed for", profile.email, e?.message);
+    } catch {
 
       // The email failed but the push may have landed. Stamping avoids sending
       // the same reminder to their phone again tomorrow.
@@ -247,7 +255,7 @@ export async function GET(req: NextRequest) {
         await admin
           .from("assignments")
           .update({ reminder_sent_at: new Date().toISOString() })
-          .in("id", rows.map((a: any) => a.id));
+          .in("id", rows.map(a => a.id));
       }
       results.push({ user: profile.id, status: "email failed", count: items.length, pushed });
     }

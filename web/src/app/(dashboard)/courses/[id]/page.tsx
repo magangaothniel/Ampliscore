@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase";
 import { invalidate } from "@/lib/cache";
 import { getLetterGrade, getGradeColor } from "@/lib/utils";
 import AIGradePredictor from "@/components/AIGradePredictor";
-import { persistCourseGrade } from "@/lib/achievements";
+import { syncAverage } from "@/lib/syncAverage";
 import { categoryGrade, courseGrade, type GradeAssignment, type GradeCategory } from "@/lib/gpa";
 import { formatTerm } from "@/lib/terms";
 
@@ -81,25 +81,7 @@ export default function CourseDetailPage() {
 
   // Re-read saved rows so an average retry never replays an assignment write.
   const recalcAndPersist = async () => {
-    try {
-      const supabase = createClient();
-      const [catsRes, rowsRes] = await Promise.all([
-        supabase.from("grade_categories").select("*").eq("course_id", id),
-        supabase.from("assignments").select("*").eq("course_id", id),
-      ]);
-      if (!catsRes.data || !rowsRes.data) {
-        setAveragePending(true);
-        return;
-      }
-      const synced = await persistCourseGrade(supabase, id, courseGrade(catsRes.data, rowsRes.data));
-      setAveragePending(!synced);
-    } catch {
-      setAveragePending(true);
-    } finally {
-      invalidate("courses");
-      invalidate("categories");
-      invalidate("assignments");
-    }
+    setAveragePending(!(await syncAverage(id)));
   };
 
   const retryAverage = async () => {
@@ -625,7 +607,7 @@ export default function CourseDetailPage() {
                     className="w-full px-4 h-11 rounded-lg border border-ink-200 text-sm bg-white focus:outline-none focus:border-brand-600 focus:ring-3 focus:ring-brand-100 transition-colors"
                   />
                   <p className="text-xs text-ink-400 mt-1.5">
-                    Add a date and this shows on your calendar with a reminder 24 hours before.
+                    Add a date and this shows on your calendar with an optional email reminder before it’s due.
                   </p>
                 </div>
                 <label className="flex items-center gap-2.5 cursor-pointer">

@@ -5,7 +5,7 @@
 | Workstream | Verified | Remaining milestone |
 | --- | --- | --- |
 | Sprint 0 · foundation | Six Azure services documented as deployed, plus isolated web and database staging | Verify billed services and retention on Azure |
-| Sprint 1 · import and grades | Five hosted fictional previews, four saved courses, 12 assignments and GPA persistence. All authorized scans used. Private [January 5 demo](DEMO.md) recorded | Storage cleanup rehearsal and activation |
+| Sprint 1 · import and grades | Five hosted fictional previews, four saved courses, 12 assignments and GPA persistence. All authorized scans used. Private [demo](DEMO.md) and launch cuts recorded | Storage cleanup rehearsal and activation |
 | Public calculators | Live phone and desktop Chrome checks passed for semester and cumulative GPA, final targets, extra credit and signup links. Both URLs appear in the sitemap | Monitor usage after launch |
 | Setup sharing | Hosted desktop login, private copying and revocation passed. Local phone-width checks cover repeat copies, limits and calendar dates | Complete hosted phone and exam checks before production rollout |
 | Pricing and referrals | Local Stripe events, pass expiry, referral cap and scan quota checks passed | [Hosted sandbox rehearsal](STRIPE_STAGING.md), then coordinated activation |
@@ -123,8 +123,14 @@ The [demo](DEMO.md) passed the local screen and caption review. It is ready for 
 
 A fictional ungraded exam preserved 95% and 4.00. An interrupted score submission kept the zero in the form. After the next attempt committed but lost its response, the app confirmed the saved score from the existing assignment. Reload showed 47.5% from 9.5/20 points and the dashboard showed 0.00. When another tab saved 10/10 first, the stale 7/10 submission preserved 10/10 and displayed a conflict notice.
 
+## Calendar and reminder milestone
+
+At 390px in Pacific time, a fictional exam due tomorrow at 11:59 p.m. stayed on the intended day despite its UTC timestamp crossing midnight. Retrying a lost calendar insert left one exam. The dashboard showed Due tomorrow, and scoring from the calendar cleared the reminder and persisted 73.8%. Course and calendar saves now share average synchronization. The calendar requires the category the database expects. Reminder copy reflects the daily 48-hour window. Simulated email failure, retry, opt-out, push-only delivery and redacted dry runs passed. All 43 web tests and four local Chrome workflows passed with web TypeScript and targeted lint. Hosted email delivery remains unverified.
+
+The official launch cuts are private. Hold all outreach for the official launch after production verification.
+
 ## Next
 
-Check the exam date on the course, dashboard and calendar at phone width near midnight. Confirm an ungraded exam appears as upcoming and scoring it clears the upcoming reminder. Use local fictional data.
+Resume student experience with an offline password recovery walkthrough. Check the request page, confirmation link, expired link, password update and return to login with simulated delivery. Then check the three Stripe sandbox price definitions and checkout recovery offline, sharing and referral expiry, deletion and reminder delivery reliability, and the final student walkthrough. Keep dashboard work in the [activation checklist](HUMAN_ACTION_ITEMS.md). No paid scans or public posts.
 
 Follow the [Stripe sandbox rehearsal](STRIPE_STAGING.md) when provider setup is authorized. Recheck owner sign-in before the remaining [hosted checks](HUMAN_ACTION_ITEMS.md). Use a separate fictional course for phone layout, midnight exam dates, retry at the free limit and revocation with an open preview. Preserve both existing courses. Keep paid integrations off during this rehearsal.

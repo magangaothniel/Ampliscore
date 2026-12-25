@@ -4,6 +4,15 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase";
 import { cached, invalidate } from "@/lib/cache";
 
+import { syncAverage } from "@/lib/syncAverage";
+
+type Course = { id: string; name: string; color: string };
+type Category = { id: string; course_id: string; name: string };
+type Item = {
+  id: string; course_id: string; name: string; grade: number | null;
+  max_grade: number; due_date: string; completed: boolean; is_exam: boolean;
+};
+
 const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
@@ -36,21 +45,22 @@ export default function CalendarPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [userId, setUserId] = useState("");
-  const [courses, setCourses] = useState<any[]>([]);
-  const [assignments, setAssignments] = useState<any[]>([]);
-  const [categories, setCategories] = useState<any[]>([]);
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [assignments, setAssignments] = useState<Item[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
 
   const today = new Date();
   const [cursor, setCursor] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
 
   // add-work modal
-  const [addOpen, setAddOpen] = useState(false);
+  const [draftId, setDraftId] = useState<string | null>(null);
+  const [pending, setPending] = useState<string[]>([]);
   const [addForm, setAddForm] = useState({
     name: "", course_id: "", category_id: "", max_grade: "100", due_date: "", is_exam: false,
   });
 
   // grade-it modal
-  const [gradeTarget, setGradeTarget] = useState<any>(null);
+  const [gradeTarget, setGradeTarget] = useState<Item | null>(null);
   const [gradeValue, setGradeValue] = useState("");
 
   const [saving, setSaving] = useState(false);
@@ -75,7 +85,7 @@ export default function CalendarPage() {
 
       // grade_categories is keyed by course, not by user, so scope it to the
       // courses we just loaded rather than querying a column that is not there.
-      const courseIds = (c || []).map((x: any) => x.id);
+      const courseIds = (c || []).map((x) => x.id);
       if (courseIds.length) {
         const { data: cats } = await supabase
           .from("grade_categories")
@@ -88,11 +98,9 @@ export default function CalendarPage() {
     load();
   }, [router]);
 
-  const refresh = async () => {
-    const supabase = createClient();
-    invalidate(`assignments:${userId}`);
-    const { data } = await supabase.from("assignments").select("*").eq("user_id", userId);
-    setAssignments(data || []);
+  const syncCourse = async (id: string) => {
+    const ok = await syncAverage(id);
+    setPending(ids => ok ? ids.filter(key => key !== id) : [...new Set([...ids, id])]);
   };
 
   // ---- month grid ----
@@ -110,13 +118,13 @@ export default function CalendarPage() {
   const weeks = cells[35].getMonth() === cursor.getMonth() ? 6 : 5;
   const visible = cells.slice(0, weeks * 7);
 
-  const dated = assignments.filter((a: any) => a.due_date);
+  const dated = assignments.filter((a) => a.due_date);
   const itemsOn = (d: Date) =>
     dated
-      .filter((a: any) => sameDay(new Date(a.due_date), d))
-      .sort((x: any, y: any) => Number(y.is_exam) - Number(x.is_exam));
+      .filter((a) => sameDay(new Date(a.due_date), d))
+      .sort((x, y) => Number(y.is_exam) - Number(x.is_exam));
 
-  const courseOf = (id: string) => courses.find((c: any) => c.id === id);
+  const courseOf = (id: string) => courses.find((c) => c.id === id);
 
   const openAdd = (d: Date) => {
     setError("");
@@ -128,50 +136,83 @@ export default function CalendarPage() {
       due_date: toInputValue(d),
       is_exam: false,
     });
-    setAddOpen(true);
+    setDraftId(crypto.randomUUID());
   };
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!addForm.course_id) { setError("Pick a course first."); return; }
-    if (!addForm.due_date) { setError("Pick a due date."); return; }
+    if (saving || !draftId) return;
+    if (!addForm.course_id || !addForm.category_id || !addForm.due_date) {
+      setError("Choose a course, category and due date.");
+      return;
+    }
     setSaving(true);
-    const supabase = createClient();
-    const { error: err } = await supabase.from("assignments").insert({
-      user_id: userId,
-      course_id: addForm.course_id,
-      category_id: addForm.category_id || null,
-      name: addForm.name,
-      grade: 0,
-      max_grade: parseFloat(addForm.max_grade) || 100,
-      completed: false,
-      due_date: localDateFromInput(addForm.due_date).toISOString(),
-      is_exam: addForm.is_exam,
-    });
-    setSaving(false);
-    if (err) { setError("That did not save. Try again."); return; }
-    setAddOpen(false);
-    refresh();
+    setError("");
+    try {
+      const db = createClient();
+      const { data, error } = await db.from("assignments").insert({
+        id: draftId, user_id: userId, course_id: addForm.course_id,
+        category_id: addForm.category_id, name: addForm.name.trim(),
+        grade: 0, max_grade: Number(addForm.max_grade), completed: false,
+        due_date: localDateFromInput(addForm.due_date).toISOString(), is_exam: addForm.is_exam,
+      }).select().single();
+      // A lost response may have left a saved, possibly already graded, item.
+      const saved = error?.code === "23505"
+        ? (await db.from("assignments").select("*").eq("id", draftId).eq("user_id", userId).single()).data
+        : data;
+      if (!saved) throw new Error("Unconfirmed insert");
+      invalidate("assignments");
+      setAssignments(rows => [...rows.filter(row => row.id !== saved.id), saved]);
+      setDraftId(null);
+    } catch {
+      setError("Couldn’t confirm the save. Check your connection and retry here.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleGrade = async (e: React.FormEvent) => {
     e.preventDefault();
-    const val = parseFloat(gradeValue);
-    if (Number.isNaN(val)) { setError("That score does not look like a number."); return; }
+    if (!gradeTarget || saving) return;
+    const val = Number(gradeValue);
+    if (!gradeValue.trim() || !Number.isFinite(val) || val < 0) {
+      setError("Enter a score of zero or more.");
+      return;
+    }
     setSaving(true);
-    const supabase = createClient();
-    const { error: err } = await supabase
-      .from("assignments")
-      .update({ grade: val, completed: true })
-      .eq("id", gradeTarget.id);
-    setSaving(false);
-    if (err) { setError("That did not save. Try again."); return; }
-    setGradeTarget(null);
-    setGradeValue("");
-    refresh();
+    setError("");
+    try {
+      const db = createClient();
+      const { id, course_id, completed, grade, max_grade } = gradeTarget;
+      const query = db.from("assignments").update({ grade: val, completed: true, max_grade })
+        .eq("id", id).eq("user_id", userId).eq("course_id", course_id)
+        .eq("completed", completed).eq("max_grade", max_grade);
+      if (completed) {
+        if (grade === null) query.is("grade", null);
+        else query.eq("grade", grade);
+      }
+      const { data } = await query.select().single();
+      const saved = data ?? (await db.from("assignments").select("*")
+        .eq("id", id).eq("user_id", userId).eq("course_id", course_id).single()).data;
+      if (!saved?.completed) throw new Error("Unconfirmed score");
+      setAssignments(rows => rows.map(row => row.id === id ? saved : row));
+      invalidate("assignments");
+      if (saved.grade !== val || saved.max_grade !== max_grade) {
+        setGradeTarget(saved);
+        setError("Your change wasn’t confirmed. The saved score is " + saved.grade + "/" + saved.max_grade + ". Review before retrying.");
+      } else {
+        setGradeTarget(null);
+        setGradeValue("");
+      }
+      await syncCourse(course_id);
+    } catch {
+      setError("Couldn’t confirm the score. Check your connection and retry.");
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const catsForCourse = categories.filter((c: any) => c.course_id === addForm.course_id);
+  const catsForCourse = categories.filter((c) => c.course_id === addForm.course_id);
 
   if (loading) {
     return (
@@ -193,6 +234,12 @@ export default function CalendarPage() {
         </div>
       </div>
 
+      {pending.map(id => (
+        <p role="alert" key={id} className="mb-4 text-sm">
+          Couldn’t confirm the average for {courseOf(id)?.name}.{" "}
+          <button className="underline" disabled={saving} onClick={() => syncCourse(id)}>Retry average</button>
+        </p>
+      ))}
       <div className="bg-white rounded-xl border border-ink-200 shadow-card overflow-hidden">
         <div className="flex items-center justify-between px-4 md:px-5 py-4 border-b border-ink-100">
           <h2 className="font-medium text-ink-900">
@@ -239,6 +286,7 @@ export default function CalendarPage() {
             return (
               <button
                 key={i}
+                data-date={toInputValue(d)}
                 onClick={() => openAdd(d)}
                 className={`min-h-[84px] md:min-h-[104px] text-left p-1.5 border-b border-r border-ink-100 align-top transition-colors hover:bg-brand-50/40 ${
                   inMonth ? "bg-white" : "bg-ink-50/40"
@@ -256,7 +304,7 @@ export default function CalendarPage() {
                   {d.getDate()}
                 </span>
                 <span className="block space-y-1">
-                  {items.slice(0, 3).map((a: any) => {
+                  {items.slice(0, 3).map((a) => {
                     const course = courseOf(a.course_id);
                     return (
                       <span
@@ -308,7 +356,7 @@ export default function CalendarPage() {
 
       {courses.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-4">
-          {courses.map((c: any) => (
+          {courses.map((c) => (
             <span key={c.id} className="flex items-center gap-1.5 text-xs text-ink-400">
               <span className="h-2 w-2 rounded-full" style={{ backgroundColor: c.color || "#7C3AED" }} />
               {c.name}
@@ -325,18 +373,18 @@ export default function CalendarPage() {
       )}
 
       {/* Add work */}
-      {addOpen && (
+      {draftId && (
         <div className="fixed inset-0 bg-ink-900/40 flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-5">
               <h2 className="text-lg font-semibold text-ink-900">Add assignment</h2>
-              <button onClick={() => setAddOpen(false)} className="text-ink-400 hover:text-ink-900">&#215;</button>
+              <button disabled={saving} onClick={() => setDraftId(null)} className="text-ink-400 hover:text-ink-900">&#215;</button>
             </div>
             <form onSubmit={handleAdd} className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-ink-900 mb-1.5">Name</label>
                 <input
-                  value={addForm.name}
+                  pattern=".*\S.*" value={addForm.name}
                   onChange={(e) => setAddForm({ ...addForm, name: e.target.value })}
                   placeholder="e.g. Essay 2, Midterm"
                   required
@@ -351,26 +399,29 @@ export default function CalendarPage() {
                   className="w-full px-4 h-11 rounded-lg border border-ink-200 text-sm bg-white focus:outline-none focus:border-brand-600 focus:ring-3 focus:ring-brand-100 transition-colors"
                 >
                   {courses.length === 0 && <option value="">No courses yet</option>}
-                  {courses.map((c: any) => (
+                  {courses.map((c) => (
                     <option key={c.id} value={c.id}>{c.name}</option>
                   ))}
                 </select>
               </div>
               <div>
                 <label className="block text-sm font-medium text-ink-900 mb-1.5">
-                  Category <span className="text-ink-400 font-normal">(optional)</span>
+                  Category
                 </label>
                 <select
-                  value={addForm.category_id}
+                  required aria-label="Category" value={addForm.category_id}
                   onChange={(e) => setAddForm({ ...addForm, category_id: e.target.value })}
                   className="w-full px-4 h-11 rounded-lg border border-ink-200 text-sm bg-white focus:outline-none focus:border-brand-600 focus:ring-3 focus:ring-brand-100 transition-colors"
                 >
-                  <option value="">Pick later</option>
-                  {catsForCourse.map((c: any) => (
+                  <option value="">Choose a category</option>
+                  {catsForCourse.map((c) => (
                     <option key={c.id} value={c.id}>{c.name}</option>
                   ))}
                 </select>
               </div>
+              {!catsForCourse.length && (
+                <p className="text-sm">First <a href={addForm.course_id ? "/courses/" + addForm.course_id : "/courses"} className="underline">set up a course and grading category</a>.</p>
+              )}
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-sm font-medium text-ink-900 mb-1.5">Due date</label>
@@ -385,9 +436,9 @@ export default function CalendarPage() {
                   <label className="block text-sm font-medium text-ink-900 mb-1.5">Out of</label>
                   <input
                     type="number"
-                    value={addForm.max_grade}
+                    required step="any" value={addForm.max_grade}
                     onChange={(e) => setAddForm({ ...addForm, max_grade: e.target.value })}
-                    min="1"
+                    min="0.01"
                     className="w-full px-4 h-11 rounded-lg border border-ink-200 text-sm focus:outline-none focus:border-brand-600 focus:ring-3 focus:ring-brand-100 transition-colors"
                   />
                 </div>
@@ -405,18 +456,18 @@ export default function CalendarPage() {
                 Saved without a score, so it will not move your grade. Enter the
                 score here once you get it back.
               </p>
-              {error && <p className="text-sm text-bad">{error}</p>}
+              {error && <p role="alert" className="text-sm text-bad">{error}</p>}
               <div className="flex gap-3 pt-1">
                 <button
                   type="button"
-                  onClick={() => setAddOpen(false)}
+                  disabled={saving} onClick={() => setDraftId(null)}
                   className="flex-1 h-11 rounded-lg border border-ink-200 text-sm font-medium text-ink-900 hover:bg-ink-50 transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  disabled={saving}
+                  disabled={saving || !addForm.category_id}
                   className="flex-1 h-11 rounded-lg bg-brand-600 text-white text-sm font-semibold hover:bg-brand-700 disabled:opacity-60 transition-colors"
                 >
                   {saving ? "Saving..." : "Add"}
@@ -433,7 +484,7 @@ export default function CalendarPage() {
           <div className="bg-white rounded-xl w-full max-w-sm p-6">
             <div className="flex items-center justify-between mb-1">
               <h2 className="text-lg font-semibold text-ink-900">{gradeTarget.name}</h2>
-              <button onClick={() => setGradeTarget(null)} className="text-ink-400 hover:text-ink-900">&#215;</button>
+              <button disabled={saving} onClick={() => setGradeTarget(null)} className="text-ink-400 hover:text-ink-900">&#215;</button>
             </div>
             <p className="text-sm text-ink-400 mb-5">
               {courseOf(gradeTarget.course_id)?.name}
@@ -450,17 +501,17 @@ export default function CalendarPage() {
                 <input
                   type="number"
                   step="any"
-                  value={gradeValue}
+                  required min="0" disabled={saving} value={gradeValue}
                   onChange={(e) => setGradeValue(e.target.value)}
                   autoFocus
                   className="w-full px-4 h-11 rounded-lg border border-ink-200 text-sm focus:outline-none focus:border-brand-600 focus:ring-3 focus:ring-brand-100 transition-colors"
                 />
               </div>
-              {error && <p className="text-sm text-bad">{error}</p>}
+              {error && <p role="alert" className="text-sm text-bad">{error}</p>}
               <div className="flex gap-3">
                 <button
                   type="button"
-                  onClick={() => setGradeTarget(null)}
+                  disabled={saving} onClick={() => setGradeTarget(null)}
                   className="flex-1 h-11 rounded-lg border border-ink-200 text-sm font-medium text-ink-900 hover:bg-ink-50 transition-colors"
                 >
                   Cancel

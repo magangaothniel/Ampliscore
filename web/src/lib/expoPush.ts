@@ -13,7 +13,7 @@ export type PushMessage = {
   to: string;
   title: string;
   body: string;
-  data?: Record<string, any>;
+  data?: Record<string, unknown>;
 };
 
 export type PushOutcome = {
@@ -62,7 +62,7 @@ export async function sendPushNotifications(
       }
 
       const json = await res.json();
-      const tickets: any[] = json?.data ?? [];
+      const tickets: { status: string; details?: { error?: string } }[] = json?.data ?? [];
 
       tickets.forEach((ticket, idx) => {
         if (ticket?.status === "ok") {
@@ -86,20 +86,20 @@ export async function sendPushNotifications(
 }
 
 /** Wording for an assignment reminder, kept short enough for a lock screen. */
-export function dueTomorrowMessage(
+export function dueSoonMessage(
   items: { name: string; course: string; isExam: boolean }[]
 ): { title: string; body: string } {
   if (items.length === 1) {
     const it = items[0];
     return {
-      title: it.isExam ? "Exam tomorrow" : "Due tomorrow",
+      title: it.isExam ? "Exam due soon" : "Due soon",
       body: `${it.name} · ${it.course}`,
     };
   }
 
   const exams = items.filter((i) => i.isExam).length;
   return {
-    title: `${items.length} things due tomorrow`,
+    title: `${items.length} items due soon`,
     body: exams > 0
       ? `Including ${exams} exam${exams > 1 ? "s" : ""}. Tap to see them.`
       : items.map((i) => i.name).slice(0, 3).join(", "),

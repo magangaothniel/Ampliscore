@@ -6,7 +6,7 @@ import { setup, student, login, owner, origin } from "./local-app.mjs";
 test("new phone signup can retry a lost save and record a first grade", { timeout: 180000 }, async t => {
   const db = await stagingDatabase(t);
   const { api, browser } = await setup(t, db);
-  const page = await student(browser, db, api, owner, 390);
+  const page = await student(browser, db, api, owner, 390, "America/Los_Angeles");
   page.setDefaultTimeout(20000);
   page.setDefaultNavigationTimeout(35000);
   const email = "owner@example.invalid";
@@ -34,6 +34,7 @@ test("new phone signup can retry a lost save and record a first grade", { timeou
   };
   const attempts = [];
   const gradeAttempts = [];
+  const calendarAttempts = [];
   const categoryAttempts = [];
   let dropAverage = true;
   let scoreAttempts = 0;
@@ -53,7 +54,9 @@ test("new phone signup can retry a lost save and record a first grade", { timeou
     if (scoring && ++scoreAttempts === 1) return route.abort("connectionreset");
     const savingCategory = table === "grade_categories" && req.method() === "POST";
     if (savingCategory) categoryAttempts.push(body.id);
-    const savingGrade = table === "assignments" && req.method() === "POST";
+    const calendarAdd = table === "assignments" && body?.name === "Calendar exam";
+    if (calendarAdd) calendarAttempts.push(body.id);
+    const savingGrade = table === "assignments" && req.method() === "POST" && !calendarAdd;
     if (savingGrade) {
       gradeAttempts.push(body.id);
       if (gradeAttempts.length === 1) return route.abort("connectionreset");
@@ -98,6 +101,7 @@ test("new phone signup can retry a lost save and record a first grade", { timeou
         return tx.query(`insert into ${table} (${keys}) values (${params}) ${conflict} returning *`, keys.map(k => body[k]));
       });
       if (table === "courses" && req.method() === "POST" && attempts.length === 1) return route.abort("connectionreset");
+      if (calendarAdd && calendarAttempts.length === 1) return route.abort("connectionreset");
       if (scoring && scoreAttempts === 2) return route.abort("connectionreset");
       if (scoring && !rows.length) return route.fulfill({ headers, status: 406, json: { code: "PGRST116" } });
       if (savingCategory && categoryAttempts.length === 1) return route.abort("connectionreset");
@@ -243,5 +247,56 @@ test("new phone signup can retry a lost save and record a first grade", { timeou
   await text("65%").waitFor();
   assert.equal((await one("select grade::int from assignments where name='Quiz 2'")).grade, 10);
   assert.equal(scoreAttempts, 3);
+  assert.deepEqual(failures, []);
+
+  const date = await page.evaluate(() => {
+    const d = new Date();
+    const month = d.getMonth();
+    d.setDate(d.getDate() + 1);
+    d.setHours(23, 59, 0, 0);
+    return { next: d.getMonth() !== month, instant: d.toISOString(),
+      key: [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-"),
+      label: d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) };
+  });
+  const calendar = async () => {
+    await page.goto(origin + "/calendar");
+    if (date.next) await button("Next month").click();
+    return page.locator('[data-date="' + date.key + '"]');
+  };
+  const day = await calendar();
+  await day.click();
+  await page.getByPlaceholder("e.g. Essay 2, Midterm").fill("Calendar exam");
+  assert.equal(await button("Add").isDisabled(), true);
+  await page.getByLabel("Category", {exact:true}).selectOption({label:"Quizzes"});
+  await page.locator('form input[type="number"]').fill("10");
+  await page.getByLabel("This is an exam").check();
+  await button("Add").click();
+  await page.getByRole("alert").filter({hasText:"retry here"}).waitFor();
+  await button("Add").click();
+  await day.getByText("Exam: Calendar exam", {exact:true}).waitFor();
+  assert.equal(calendarAttempts.length, 2);
+  assert.equal(new Set(calendarAttempts).size, 1);
+  const items = (await db.query("select due_date from assignments where name='Calendar exam'")).rows;
+  assert.equal(items.length, 1);
+  assert.equal(items[0].due_date.toISOString(), date.instant);
+  await page.goto(courseUrl);
+  await text("Quizzes · due " + date.label).waitFor();
+  await page.goto(origin + "/dashboard");
+  const reminder = page.getByRole("link").filter({hasText:"Calendar exam"});
+  await reminder.getByText("Due tomorrow").waitFor();
+  const target = (await calendar()).getByText("Exam: Calendar exam", {exact:true});
+  await target.click();
+  await text("College Algebra · due " + date.label).waitFor();
+  await page.locator('form input[type="number"]').fill("10");
+  const persisted = page.waitForResponse(r => r.url().startsWith(api + "/rest/v1/courses?") &&
+    r.request().method() === "PATCH" && r.request().postDataJSON().current_grade === 73.8);
+  await button("Save grade").click();
+  assert.equal((await persisted).ok(), true);
+  await fits();
+  await page.goto(origin + "/dashboard");
+  await text("Nothing scheduled yet").waitFor();
+  assert.equal(await reminder.count(), 0);
+  await page.goto(courseUrl);
+  await text("73.8%").waitFor();
   assert.deepEqual(failures, []);
 });

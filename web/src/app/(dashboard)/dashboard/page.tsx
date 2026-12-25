@@ -223,7 +223,7 @@ export default function DashboardPage() {
               <p className="text-sm text-ink-900 font-medium mb-1">Nothing scheduled yet</p>
               <p className="text-sm text-ink-400 leading-relaxed">
                 Add a due date when you enter an assignment and it shows up here,
-                with an email reminder 24 hours before.{" "}
+                with an optional email reminder before it’s due.{" "}
                 <Link href="/courses" className="text-brand-600 font-medium hover:underline">Go to your courses</Link>
               </p>
             </div>
