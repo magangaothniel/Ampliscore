@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | Sprint 0 · foundation | Six Azure services documented as deployed, plus isolated web and database staging | Verify billed services and retention on Azure |
 | Sprint 1 · import and grades | Five hosted fictional previews, four saved courses, 12 assignments and GPA persistence. All authorized scans used. Private [demo](DEMO.md) and launch cuts recorded | Storage cleanup rehearsal and activation |
+| Authentication | Phone-width reset, expired link, update retry and fresh login passed offline | Verify delivery and sign-in with a controlled staging inbox |
 | Public calculators | Live phone and desktop Chrome checks passed for semester and cumulative GPA, final targets, extra credit and signup links. Both URLs appear in the sitemap | Monitor usage after launch |
 | Setup sharing | Hosted desktop login, private copying and revocation passed. Local phone-width checks cover repeat copies, limits and calendar dates | Complete hosted phone and exam checks before production rollout |
 | Pricing and referrals | Local Stripe events, pass expiry, referral cap and scan quota checks passed | [Hosted sandbox rehearsal](STRIPE_STAGING.md), then coordinated activation |
@@ -129,8 +130,14 @@ At 390px in Pacific time, a fictional exam due tomorrow at 11:59 p.m. stayed on 
 
 The official launch cuts are private. Hold all outreach for the official launch after production verification.
 
+## Password recovery and storage
+
+The 390px Chrome rehearsal used fictional credentials and simulated delivery. A rate-limited request could be retried. The confirmation omitted the address. An expired link led back to the request page. A new link opened the password form, mismatched passwords blocked submission and a rejected update could be retried. A fresh login reached the dashboard. Opening the update page without a code displayed no form. The separate authentication confirmation page routed the signed-in student without a university to onboarding.
+
+The owner reported a cloud storage upgrade. Provider, scope, sync status, recovery and retention remain unverified. All six files restored from the local launch ZIP matched the originals byte for byte. Eight offline retention checks passed. Keep the seven-day syllabus lifecycle check and the 30-day account deletion review open until the owner verifies cloud settings and recoverable copies. See [storage verification](HUMAN_ACTION_ITEMS.md#storage-upgrade-verification).
+
 ## Next
 
-Resume student experience with an offline password recovery walkthrough. Check the request page, confirmation link, expired link, password update and return to login with simulated delivery. Then check the three Stripe sandbox price definitions and checkout recovery offline, sharing and referral expiry, deletion and reminder delivery reliability, and the final student walkthrough. Keep dashboard work in the [activation checklist](HUMAN_ACTION_ITEMS.md). No paid scans or public posts.
+Resume with the [Stripe sandbox plan](STRIPE_STAGING.md). First check the three Stripe sandbox price definitions and checkout recovery offline, sharing and referral expiry, deletion and reminder delivery reliability, and the final student walkthrough. Keep dashboard work in the [activation checklist](HUMAN_ACTION_ITEMS.md). No paid scans or public posts.
 
 Follow the [Stripe sandbox rehearsal](STRIPE_STAGING.md) when provider setup is authorized. Recheck owner sign-in before the remaining [hosted checks](HUMAN_ACTION_ITEMS.md). Use a separate fictional course for phone layout, midnight exam dates, retry at the free limit and revocation with an open preview. Preserve both existing courses. Keep paid integrations off during this rehearsal.

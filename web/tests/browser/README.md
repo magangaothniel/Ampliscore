@@ -5,11 +5,13 @@ Run from the repository root with Node 22, Chrome and the existing web dependenc
 ```sh
 prefix=$(mktemp -d)
 npm install --prefix "$prefix" --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.3.14 playwright-core@1.51.1
-NODE_PATH="$prefix/node_modules" node --test --test-concurrency=1 web/tests/browser/first-course.mjs web/tests/browser/badges.mjs web/tests/browser/sharing.mjs web/tests/browser/syllabus.mjs
+NODE_PATH="$prefix/node_modules" node --test --test-concurrency=1 web/tests/browser/recovery.mjs web/tests/browser/first-course.mjs web/tests/browser/badges.mjs web/tests/browser/sharing.mjs web/tests/browser/syllabus.mjs
 NODE_PATH="$prefix/node_modules" node web/tests/sql/check-sharing.cjs
 NODE_PATH="$prefix/node_modules" node web/tests/sql/check-access.cjs
 NODE_PATH="$prefix/node_modules" node --test web/tests/sql/stripe-access.mjs
 ```
+
+The recovery test runs the browser SDK at 390px with simulated delivery and local Auth responses. It checks request throttling, the update URL, an expired link and its replacement, mismatched passwords, retry after an update error, and a fresh login. Opening the update page without a code should show the expired link message. The separate confirmation page should route a signed-in student without a university to onboarding. Hosted mail delivery and external OAuth still need separate checks.
 
 The first-course check uses a 390px Chrome viewport with simulated authentication, email and API transport. The staging schema runs in disposable PostgreSQL. The test drops the response after committing a course and again after committing a category. It retries each and checks for a single course and a single category at 100%. It interrupts a quiz save before writing and again after commit, corrects the score to 9.5/10 and checks that all three attempts share one ID. It then fails the course average update and checks that retrying the average sends no additional assignment write. It verifies the 95% grade after reload, 4.00 dashboard GPA and first week of activity. The same walkthrough adds an ungraded exam, interrupts a zero score before and after commit and checks the resulting 47.5% average and 0.00 GPA. A concurrent write simulates another tab grading an assignment first. The Pacific time calendar check retries a lost save at 11:59 p.m. local due time, compares the date and dashboard reminder and confirms grading clears it and updates the course average.
 

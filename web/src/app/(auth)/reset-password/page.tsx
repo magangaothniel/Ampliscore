@@ -31,15 +31,21 @@ export default function ResetPasswordPage() {
 
   const handleReset = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
     setError("");
-    const supabase = createClient();
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: window.location.origin + "/update-password",
-    });
-    if (error) setError(error.message);
-    else setSent(true);
-    setLoading(false);
+    try {
+      const { error } = await createClient().auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: window.location.origin + "/update-password",
+      });
+      if (error?.status === 429) setError("Please wait before requesting another link.");
+      else if (error) setError("Couldn’t request a link. Check your connection and try again.");
+      else setSent(true);
+    } catch {
+      setError("Couldn’t request a link. Check your connection and try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -58,7 +64,7 @@ export default function ResetPasswordPage() {
             <div className="text-center">
               <div className="text-4xl mb-4">📧</div>
               <h2 className="text-lg font-medium text-ink-900 mb-2">Check your email</h2>
-              <p className="text-sm text-ink-600 mb-6">We sent a password reset link to <strong>{email}</strong>. Open it in this browser.</p>
+              <p className="text-sm text-ink-600 mb-6">If you have an account, check your inbox for a reset link. Open the newest link in this browser.</p>
               <Link href="/login" className="text-brand-600 text-sm font-medium hover:underline">← Back to login</Link>
             </div>
           ) : (
@@ -66,12 +72,12 @@ export default function ResetPasswordPage() {
               <div>
                 <label className="block text-sm font-medium text-ink-900 mb-1.5">Email address</label>
                 <input
-                  type="email" value={email} onChange={(e) => setEmail(e.target.value)}
+                  type="email" autoComplete="email" disabled={loading} value={email} onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@university.edu" required
                   className="w-full px-4 h-11 rounded-lg border border-ink-200 text-sm bg-white focus:outline-none focus:border-brand-600 focus:ring-3 focus:ring-brand-100 transition-colors"
                 />
               </div>
-              {error && <div className="bg-red-50 text-bad text-sm px-4 py-3 rounded-xl border border-red-100">{error}</div>}
+              {error && <div role="alert" className="bg-red-50 text-bad text-sm px-4 py-3 rounded-xl border border-red-100">{error}</div>}
               <button type="submit" disabled={loading}
                 className="w-full bg-brand-600 text-white h-11 rounded-lg text-sm font-medium hover:bg-brand-700 transition-colors disabled:opacity-50">
                 {loading ? "Sending..." : "Send reset link"}

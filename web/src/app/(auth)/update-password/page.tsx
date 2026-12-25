@@ -35,6 +35,7 @@ export default function UpdatePasswordPage() {
 
   async function update(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving) return;
     const form = new FormData(event.currentTarget);
     const password = String(form.get("password") ?? "");
     if (password.length < 8) return setError("Use at least 8 characters.");
@@ -74,7 +75,7 @@ export default function UpdatePasswordPage() {
             {["password", "confirm"].map(name => (
               <label key={name} className="block text-sm font-medium text-ink-900">
                 {name === "password" ? "New password (at least 8 characters)" : "Confirm new password"}
-                <input type="password" name={name} required minLength={8} autoComplete="new-password"
+                <input type="password" name={name} required disabled={saving} minLength={8} autoComplete="new-password"
                   className="mt-2 w-full h-11 rounded-lg border border-ink-200 px-4 focus:ring-3 focus:ring-brand-100" />
               </label>
             ))}
