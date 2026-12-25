@@ -11,7 +11,8 @@ const { outputText } = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 });
 
-function fixture() {
+function fixture(options = {}) {
+  const keys = [];
   const email = [], push = [], stamped = [];
   const env = { CRON_SECRET: "fixture", DIGEST_SECRET: "fixture" };
   const item = (id, user_id, hours) => ({
@@ -36,6 +37,10 @@ function fixture() {
       gte(k,v) { rows = rows.filter(r => r[k] >= v); return this; },
       lte(k,v) { rows = rows.filter(r => r[k] <= v); return this; },
       then(resolve) {
+        if (patch && options.writeFailures > 0) {
+          options.writeFailures--;
+          return resolve({ data: null, error: { message: "offline" } });
+        }
         if (patch) for (const r of rows) { stamped.push(r.id); Object.assign(r,patch); }
         resolve({ data:rows });
       },
@@ -49,9 +54,10 @@ function fixture() {
       return { sent:messages.length, deadTokens:[] };
     }},
     resend: { Resend: class {
-      emails = { send:async msg => {
+      emails = { send:async (msg, {idempotencyKey}) => {
+        keys.push(idempotencyKey);
         email.push(msg);
-        return email.length === 1 ? {error:{message:"temporarily unavailable"}} : {data:{id:"accepted"}};
+        return !options.accept && email.length === 1 ? {error:{message:"temporarily unavailable"}} : {data:{id:"accepted"}};
       }};
     }},
   };
@@ -62,7 +68,7 @@ function fixture() {
   }, route, { env }, callback => callback());
   const run = (dry = false) => route.GET({headers:new Headers({authorization:"Bearer fixture"}),
     nextUrl:new URL("https://example.invalid/?dry="+Number(dry))});
-  return {env,run,email,push,stamped,tables};
+  return {env,run,email,push,stamped,tables,keys};
 }
 
 test("reminder dry runs only count outstanding work in the next 48 hours and omit student details", async () => {
@@ -102,4 +108,32 @@ test("missing reminder configuration blocks delivery", async () => {
   delete f.env.CRON_SECRET;
   assert.equal((await f.run(true)).status,401);
   assert.equal(f.email.length,0);
+});
+
+test("a temporary timestamp failure retries only the write for both channels", async () => {
+  const f = fixture({accept:true, writeFailures:1});
+  f.tables.push_tokens.push({token:"fictional-device",user_id:"a"});
+  assert.equal((await f.run()).status,200);
+  await f.run();
+  assert.deepEqual(f.stamped,[1]);
+  assert.equal(f.email.length,1);
+  assert.equal(f.push.length,1);
+});
+
+test("unrecorded email raises a retry signal and keeps the same key across row ordering", async () => {
+  const f = fixture({accept:true, writeFailures:2});
+  f.tables.assignments[2].due_date = f.tables.assignments[0].due_date;
+  const first = await f.run();
+  assert.equal(first.status,503);
+  assert.equal((await first.json()).unconfirmed,2);
+  assert.deepEqual(f.stamped,[]);
+  f.tables.assignments.reverse();
+  assert.equal((await f.run()).status,200);
+  assert.deepEqual(f.stamped,[3,1]);
+  assert.match(f.keys[0],/^reminder-[a-f0-9]{64}$/);
+  assert.equal(f.keys[0],f.keys[1]);
+  assert.deepEqual(f.email[0],f.email[1]);
+  f.tables.assignments.find(row => row.id === 1).reminder_sent_at = null;
+  await f.run();
+  assert.notEqual(f.keys[1],f.keys[2]);
 });

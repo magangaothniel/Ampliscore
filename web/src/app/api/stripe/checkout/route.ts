@@ -6,6 +6,19 @@ const staging = process.env.ISOLATED_STAGING === "true";
 const key = staging ? process.env.STAGING_STRIPE_SECRET_KEY : process.env.STRIPE_SECRET_KEY;
 const stripe = new Stripe(key || "sk_test_build_placeholder");
 
+function matchesSandboxPlan(price: Stripe.Price, plan: string) {
+  const amount = plan === "semester" ? 1299 : plan === "annual" ? 2499 : 499;
+  if (price.livemode !== false || !price.active || price.currency !== "usd" ||
+      price.billing_scheme !== "per_unit" || price.unit_amount !== amount ||
+      price.unit_amount_decimal?.toString() !== String(amount) || price.transform_quantity || price.custom_unit_amount) {
+    return false;
+  }
+  if (plan === "semester") return price.type === "one_time" && !price.recurring;
+  const recurring = price.recurring;
+  return price.type === "recurring" && recurring?.usage_type === "licensed" &&
+    recurring.interval_count === 1 && recurring.interval === (plan === "annual" ? "year" : "month");
+}
+
 export async function POST(req: NextRequest) {
   if (staging && (process.env.STAGING_BILLING_ENABLED !== "true" || !key?.startsWith("sk_test_"))) {
     return new Response(null, { status: 404 });
@@ -27,6 +40,9 @@ export async function POST(req: NextRequest) {
     if (process.env.NEXT_PUBLIC_PASSES === "true") {
       const {data: profile} = await supabase.from("profiles").select("is_pro").eq("id", user.id).single();
       if (!profile || profile.is_pro) return NextResponse.json({error:"Check your existing Pro access before buying."}, {status:409});
+    }
+    if (staging && !matchesSandboxPlan(await stripe.prices.retrieve(price), plan)) {
+      return NextResponse.json({ error: "Check the sandbox price settings for this plan." }, { status: 503 });
     }
     const session = await stripe.checkout.sessions.create({
       customer_email: user.email,

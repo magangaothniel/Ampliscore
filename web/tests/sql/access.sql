@@ -39,6 +39,14 @@ begin
      or not exists(select 1 from profiles where id=recipient and is_pro and pro_source='timed') then
     raise exception 'Referral reward must grant exactly one month';
   end if;
+  perform apply_semester_pass(recipient,'after-referral',now());
+  update timed_passes set expires_at=now() where owner_id=recipient and receipt like 'referral-%';
+  perform expire_timed_passes();
+  if not exists(select 1 from profiles where id=recipient and is_pro and pro_source='timed')
+     or not exists(select 1 from timed_passes where receipt='after-referral'
+       and expires_at=now()+interval '1 month'+interval '4 months') then
+    raise exception 'Referral expiry shortened a paid semester';
+  end if;
   update timed_passes set expires_at=now() where owner_id=recipient;
   perform expire_timed_passes();
   update profiles set referral_count=7 where id=recipient;

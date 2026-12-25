@@ -6,6 +6,7 @@ const tables = read(lib+"schema.sql").split("-- Row Level Security")[0];
 const migrations = [
   "2026-09-04-pro-source", "2026-12-20-access", "2026-12-20-setups",
   "2026-12-20-mobile-import", "2026-12-20-catalog", "2026-12-23-syllabus-cleanup",
+  "2026-12-24-rating-closure",
 ];
 const chunks = migrations.map(name=>{
   const sql = read(lib+"migrations/"+name+".sql").replace(/^(begin|commit);\s*$/gmi,"").trim();

@@ -43,6 +43,20 @@ function fixture(route, options = {}) {
     },
   };
   class StripeFixture {
+    prices = { retrieve: async id => {
+      if (options.lookupFailed) throw new Error("fixture outage");
+      const plan = id.split("-")[0];
+      const amount = { monthly: 499, semester: 1299, annual: 2499 }[plan];
+      return {
+        id, active: true, currency: "usd", livemode: false, billing_scheme: "per_unit",
+        unit_amount: amount, unit_amount_decimal: String(amount),
+        type: plan === "semester" ? "one_time" : "recurring",
+        recurring: plan === "semester" ? null : {
+          interval: plan === "monthly" ? "month" : "year", interval_count: 1, usage_type: "licensed",
+        },
+        ...options.price,
+      };
+    } };
     checkout = { sessions: { create: async params => {
       calls.push(params);
       return { url: "https://checkout.example.invalid" };
@@ -180,4 +194,29 @@ test("staging checkout returns to staging and only explicit test events grant ac
   assert.deepEqual(calls, []);
   assert.equal((await post({ ...event(annual), livemode: false })).status, 200);
   assert.equal(profile.is_pro, true);
+});
+
+test("sandbox rejects a mismatched price before starting checkout and recovers after lookup failure", async () => {
+  const env = { ISOLATED_STAGING: "true", STAGING_BILLING_ENABLED: "true", STAGING_STRIPE_SECRET_KEY: "sk_test_fixture" };
+  for (const plan of ["monthly", "semester", "annual"]) {
+    const options = { env, lookupFailed: true };
+    const { post, calls } = fixture("checkout", options);
+    assert.equal((await post({ plan })).status, 500);
+    options.lookupFailed = false;
+    const recurring = { interval: plan === "monthly" ? "month" : "year", interval_count: 1, usage_type: "licensed" };
+    for (options.price of [
+      { active: false }, { currency: "eur" }, { livemode: true }, { unit_amount: 999 },
+      { unit_amount_decimal: "499.1" }, { billing_scheme: "tiered" }, { transform_quantity: {} },
+      { recurring: { ...recurring, interval: "week" } }, { recurring: { ...recurring, interval_count: 2 } },
+      { recurring: { ...recurring, usage_type: "metered" } },
+      plan === "semester" ? { type: "recurring", recurring } : { type: "one_time", recurring: null },
+    ]) {
+      assert.equal((await post({ plan })).status, 503);
+    }
+    assert.equal(calls.length, 0);
+    options.price = {};
+    assert.equal((await post({ plan })).status, 200);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].line_items[0].price, plan + "-fixture");
+  }
 });

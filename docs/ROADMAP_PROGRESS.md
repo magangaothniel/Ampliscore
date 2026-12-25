@@ -136,8 +136,22 @@ The 390px Chrome rehearsal used fictional credentials and simulated delivery. A 
 
 The owner reported a cloud storage upgrade. Provider, scope, sync status, recovery and retention remain unverified. All six files restored from the local launch ZIP matched the originals byte for byte. Eight offline retention checks passed. Keep the seven-day syllabus lifecycle check and the 30-day account deletion review open until the owner verifies cloud settings and recoverable copies. See [storage verification](HUMAN_ACTION_ITEMS.md#storage-upgrade-verification).
 
+## Launch preparation
+
+The homepage now omits beta recruitment. Local Chrome verified registration and calculator links without horizontal overflow at 390px and 1280px. The standalone page and tester records remain unchanged.
+
+Fictional Stripe prices covered $4.99 monthly, $12.99 once and $24.99 yearly, rejected mismatches and recovered from an unavailable lookup. Staging now checks the selected sandbox price before creating a session. Phone Chrome recovered from a connection failure and confirmed delayed Pro access without another purchase. Real sandbox prices and webhook deliveries remain unverified.
+
+Disposable PostgreSQL verified that referral expiry preserves a subsequent four-month purchase. Simulated account closure invalidated the owner’s public link and preserved the recipient’s independent copy. The cleanup batch continued after finding a retained blob version. Reminder tests covered timestamp retries, a persistent failure signal and stable email keys across reordered rows.
+
+The staging schema previously required a linked owner for every professor rating. A pending migration preserves the published rating with a null owner on closure. Disposable PostgreSQL verified unlinking, rollback, ownership isolation and an aggregate staging readiness report for RLS, triggers, expiry configuration and the closure queue. Apply the migration separately to existing projects only after reviewing the current foreign key. Hosted configuration and end-to-end closure remain open.
+
+The account route now relies on the schema’s Auth cascade for academic data. The offline route test rejected a cancellation failure and an avatar removal error, then forced a database cleanup trigger failure. The grade remained 95. Retrying removed the account and its academic rows, queued one closure, kept the rating unlinked and preserved the other student’s profile and avatar. Billing, avatar deletion and rating unlinking remain separate from the Auth transaction.
+
+All seven local browser workflows passed on rerun. The first syllabus run timed out at login. The helper now waits for React to reflect an edit before submitting the form.
+
 ## Next
 
-Resume with the [Stripe sandbox plan](STRIPE_STAGING.md). First check the three Stripe sandbox price definitions and checkout recovery offline, sharing and referral expiry, deletion and reminder delivery reliability, and the final student walkthrough. Keep dashboard work in the [activation checklist](HUMAN_ACTION_ITEMS.md). No paid scans or public posts.
+Run the [final student walkthrough](HUMAN_ACTION_ITEMS.md) on the deployed revision. Keep provider activation separate. No paid scans or public posts.
 
 Follow the [Stripe sandbox rehearsal](STRIPE_STAGING.md) when provider setup is authorized. Recheck owner sign-in before the remaining [hosted checks](HUMAN_ACTION_ITEMS.md). Use a separate fictional course for phone layout, midnight exam dates, retry at the free limit and revocation with an open preview. Preserve both existing courses. Keep paid integrations off during this rehearsal.

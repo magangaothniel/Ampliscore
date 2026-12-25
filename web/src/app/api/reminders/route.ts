@@ -102,7 +102,7 @@ export async function GET(req: NextRequest) {
   // Everything ungraded falling inside the next 48 hours. The window is wide
   // on purpose: users are spread across timezones and the job runs once a day,
   // so a tight 24 hour band would silently miss people at the edges.
-  // reminder_sent_at is what actually guarantees one email per assignment.
+  // A confirmed timestamp excludes an assignment from future runs.
   const now = new Date();
   const horizon = new Date(now.getTime() + 48 * 60 * 60 * 1000);
 
@@ -115,7 +115,7 @@ export async function GET(req: NextRequest) {
     .lte("due_date", horizon.toISOString());
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: "Reminder query failed" }, { status: 500 });
   }
 
   if (!due || due.length === 0) {
@@ -169,8 +169,28 @@ export async function GET(req: NextRequest) {
 
   const deadTokens: string[] = [];
 
+  let unconfirmed = 0;
   for (const profile of profiles || []) {
     const rows = byUser.get(profile.id) || [];
+
+    if (!rows.length) continue;
+    // Keep the email body and retry key stable across database result ordering.
+    rows.sort((a, b) => String(a.id).localeCompare(String(b.id)));
+    const ids = rows.map(row => row.id);
+    const recordDelivery = async () => {
+      const timestamp = new Date().toISOString();
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const saved = await admin.from("assignments")
+            .update({ reminder_sent_at: timestamp })
+            .eq("user_id", profile.id).in("id", ids).select("id");
+          if (!saved.error && saved.data?.length === ids.length) return;
+        } catch {
+          // Retry only the timestamp write after a lost response.
+        }
+      }
+      unconfirmed += ids.length;
+    };
 
     const items = rows.map(a => {
       const c = courseById.get(a.course_id);
@@ -202,10 +222,7 @@ export async function GET(req: NextRequest) {
 
     if (!emailAllowed) {
       if (pushed > 0) {
-        await admin
-          .from("assignments")
-          .update({ reminder_sent_at: new Date().toISOString() })
-          .in("id", rows.map(a => a.id));
+        await recordDelivery();
         results.push({ user: profile.id, status: "pushed only", count: items.length, pushed });
       } else {
         results.push({
@@ -229,36 +246,23 @@ export async function GET(req: NextRequest) {
         ? `Due soon: ${items[0].name}`
         : `${items.length} items due soon`;
 
+    const message = {
+      from: "Ampliscore <reminders@ampliscore.app>",
+      to: profile.email,
+      subject,
+      html: reminderHtml(firstName, items, unsubscribeUrl),
+    };
+    const key = createHmac("sha256", digestSecret!)
+      .update(JSON.stringify([profile.id, ids, message])).digest("hex");
+    let accepted = false;
     try {
-      const delivery = await resend.emails.send({
-        from: "Ampliscore <reminders@ampliscore.app>",
-        to: profile.email,
-        subject,
-        html: reminderHtml(firstName, items, unsubscribeUrl),
-      });
-
-      if (delivery.error || !delivery.data?.id) throw new Error("Unconfirmed reminder delivery");
-
-      // Stamped only after a confirmed send, so a failure retries tomorrow
-      // rather than marking the assignment done and never warning anyone.
-      await admin
-        .from("assignments")
-        .update({ reminder_sent_at: new Date().toISOString() })
-        .in("id", rows.map(a => a.id));
-
-      results.push({ user: profile.id, status: "sent", count: items.length, pushed });
+      const delivery = await resend.emails.send(message, { idempotencyKey: "reminder-" + key });
+      accepted = !delivery.error && !!delivery.data?.id;
     } catch {
-
-      // The email failed but the push may have landed. Stamping avoids sending
-      // the same reminder to their phone again tomorrow.
-      if (pushed > 0) {
-        await admin
-          .from("assignments")
-          .update({ reminder_sent_at: new Date().toISOString() })
-          .in("id", rows.map(a => a.id));
-      }
-      results.push({ user: profile.id, status: "email failed", count: items.length, pushed });
+      // An identical retry can reuse the provider receipt within its retention window.
     }
+    if (accepted || pushed > 0) await recordDelivery();
+    results.push({ user: profile.id, status: accepted ? "sent" : "email failed", count: items.length, pushed });
 
     await new Promise((r) => setTimeout(r, 600));
   }
@@ -274,6 +278,7 @@ export async function GET(req: NextRequest) {
     pushed: results.reduce((n, r) => n + (r.pushed || 0), 0),
     prunedTokens: deadTokens.length,
     assignments: due.length,
+    unconfirmed,
     results,
-  });
+  }, { status: unconfirmed ? 503 : 200 });
 }

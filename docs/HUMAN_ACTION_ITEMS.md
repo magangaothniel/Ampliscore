@@ -1,5 +1,23 @@
 # Activation checklist
 
+## Final student walkthrough · January 6–13
+
+Record the revision, environment, phone width, time zone and pass or fail for each step. Use only fictional accounts. Keep private links, credentials and student information out of the record.
+
+1. Open the public homepage on phone and desktop. Confirm signup and login work, both calculators open and no beta application appears. The standalone beta page remains separate. Check the deployed revision before recording a result.
+2. Use staging for the rest of the walkthrough. Register a fresh fictional student with a controlled inbox, accept terms and add a current-term three-credit course. Give Quizzes 100% weight, enter 9.5/10 and reload. With no other courses, expect 95%, a 4.00 semester GPA and two badges. Verify sign-out, password recovery and a fresh sign-in below.
+3. Complete the calendar and sharing checks below in separate courses. Check that the recipient keeps an ungraded copy after revocation. Preserve both existing QA courses. Use the existing import rehearsal evidence until more scans are authorized.
+4. Confirm checkout stays disabled on ordinary staging. Use the [separate sandbox procedure](STRIPE_STAGING.md) only during an authorized rehearsal. Verify teardown before continuing. Check the referral job and closure queue separately with disposable staging accounts.
+5. For reminder delivery, a 503 with a positive `unconfirmed` count means a provider accepted delivery but the database write could not be confirmed. Compare the provider event and saved timestamps before replaying. Identical email requests reuse a key within Resend’s retention window. Changed batches, later retries and device notifications can still duplicate. Never trigger production jobs for this check.
+6. Hold publication until the production walkthrough and release decision. Record unresolved failures and the last passing revision before launch.
+
+## Staging database and account closure
+
+1. In Supabase choose **ampliscore-staging → SQL Editor → New query**. Paste [readiness.sql](../scripts/staging/readiness.sql) and click **Run**. Expect true for the four configuration checks after migration. Check **Integrations → Cron → Jobs → ampliscore-pass-expiry** for recent successful executions five minutes apart. A configured schedule alone does not confirm execution. Investigate any overdue cleanup count. Record only counts and pass or fail.
+2. If `rating_unlink` is false, open **Table Editor → professor_ratings → Definition**. Check that `professor_ratings_user_id_fkey` is the only foreign key on `user_id` and references `profiles(id)`. The old bootstrap required an owner and cascaded deletion, conflicting with the closure notice. If the definition matches that old schema, apply only the [rating migration](../web/src/lib/migrations/2026-12-24-rating-closure.sql) in the staging SQL Editor after review. Rerun the report. If the definition differs, review it separately. Never rerun the bootstrap. Review production separately before any production migration.
+3. Ordinary isolated staging blocks the account API. Keep that restriction. For a database-only rehearsal with approval, use **Authentication → Users** in a disposable staging project to remove only a newly created fictional user with a test rating and a shared setup. Verify its rating remains with a null owner, its public link stops working, and a second fictional account retains its own copy and rating. Check the pending queue count and follow the [storage runbook](../services/functions/README.md#account-closure-and-syllabus-files). Never delete either existing QA account.
+4. Test the complete in-app flow separately in a provider-isolated environment with the account endpoint available. Verify cancellation failures stop closure, storage failures are handled and failed Auth deletion is reported. In **Table Editor → Definition**, verify the deletion cascade from Auth users through profiles, courses, categories and assignments matches the repository schema. In **Storage → Buckets**, check the avatars bucket exists. A failed Auth transaction should preserve the grades. Cancellation, avatar removal and rating unlinking can already have completed before Auth fails. Confirm a retry handles those completed steps.
+
 ## Calendar and account checks for the owner
 
 1. In Vercel open **ampliscore-staging → Deployments**. Confirm the current main deployment includes the calendar update. Open its staging domain on a phone. Sign in with a fictional student and use a separate test course with one category at 100%.

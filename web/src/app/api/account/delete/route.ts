@@ -59,79 +59,39 @@ export async function POST(req: NextRequest) {
     for (const sub of await findBillingSubscriptions(user.email)) {
       await cancelSubscription(sub.id);
     }
-  } catch (stripeError: any) {
-    return NextResponse.json(
-      { error: "Failed cancelling subscription: " + stripeError.message },
-      { status: 500 }
-    );
+  } catch {
+    return NextResponse.json({ error: "Could not confirm subscription cancellation. Please retry." }, { status: 500 });
   }
 
-  const { error: ratingsError } = await admin
-    .from("professor_ratings")
-    .update({ user_id: null })
-    .eq("user_id", uid);
+  // Supabase Auth cannot delete an owner with remaining storage objects.
+  // Always re-list from the beginning after removing a batch.
+  try {
+    const avatars = admin.storage.from("avatars");
+    for (let batch = 0; ; batch++) {
+      const { data: files, error } = await avatars.list(uid, { limit: 100 });
+      if (error || !files) throw new Error();
+      if (!files.length) break;
+      if (batch >= 10 || files.some(file => !file.id || file.name.includes("/"))) throw new Error();
+      const removed = await avatars.remove(files.map(file => uid + "/" + file.name));
+      if (removed.error) throw new Error();
+    }
+  } catch {
+    return NextResponse.json({ error: "Could not clear profile pictures. Please retry." }, { status: 503 });
+  }
+
+  // Keep this explicit unlink until every deployment has the SET NULL migration.
+  // On legacy schemas a cascading delete could otherwise remove published ratings.
+  const { error: ratingsError } = await admin.from("professor_ratings")
+    .update({ user_id: null }).eq("user_id", uid);
   if (ratingsError) {
-    return NextResponse.json(
-      { error: "Failed anonymizing ratings: " + ratingsError.message },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Could not unlink ratings. Please contact support." }, { status: 500 });
   }
 
-  const { error: assignmentsError } = await admin
-    .from("assignments")
-    .delete()
-    .eq("user_id", uid);
-  if (assignmentsError) {
-    return NextResponse.json(
-      { error: "Failed deleting assignments: " + assignmentsError.message },
-      { status: 500 }
-    );
-  }
-
-  const { data: courses } = await admin
-    .from("courses")
-    .select("id")
-    .eq("user_id", uid);
-  if (courses && courses.length > 0) {
-    const courseIds = courses.map((c) => c.id);
-    await admin.from("grade_categories").delete().in("course_id", courseIds);
-  }
-
-  const { error: coursesError } = await admin
-    .from("courses")
-    .delete()
-    .eq("user_id", uid);
-  if (coursesError) {
-    return NextResponse.json(
-      { error: "Failed deleting courses: " + coursesError.message },
-      { status: 500 }
-    );
-  }
-
-  const { data: avatarFiles } = await admin.storage.from("avatars").list(uid);
-  if (avatarFiles && avatarFiles.length > 0) {
-    await admin.storage
-      .from("avatars")
-      .remove(avatarFiles.map((f) => uid + "/" + f.name));
-  }
-
-  const { error: profileError } = await admin
-    .from("profiles")
-    .delete()
-    .eq("id", uid);
-  if (profileError) {
-    return NextResponse.json(
-      { error: "Failed deleting profile: " + profileError.message },
-      { status: 500 }
-    );
-  }
-
+  // The profile, courses, categories and assignments cascade from auth.users.
+  // A failed cleanup trigger must roll back all academic deletes together.
   const { error: authError } = await admin.auth.admin.deleteUser(uid);
   if (authError) {
-    return NextResponse.json(
-      { error: "Failed deleting auth user: " + authError.message },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Account closure failed. Please retry or contact support." }, { status: 500 });
   }
 
   return NextResponse.json({ success: true });

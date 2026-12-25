@@ -5,7 +5,7 @@ This is an optional hosted test. The default staging build keeps checkout disabl
 ## Prepare the separate staging project
 
 1. Confirm the Vercel project is **ampliscore-staging** and its Supabase URL and browser key belong to the separate staging database. Keep the existing staging bootstrap. Do not rerun it.
-2. In a dedicated Stripe sandbox, create USD prices for monthly ($4.99 recurring), semester ($12.99 one time) and annual ($24.99 recurring yearly). Check the amounts, currency and intervals in Stripe. The app checks for distinct price IDs but cannot confirm these details at build time.
+2. In a dedicated Stripe sandbox, create USD prices for monthly ($4.99 recurring), semester ($12.99 one time) and annual ($24.99 recurring yearly). Check the amounts, currency and intervals in Stripe. The build checks for distinct price IDs. Before each staging checkout the server retrieves the selected price and requires an active sandbox USD price at the exact amount, with per-unit pricing and no quantity transformation. Recurring plans must be licensed with a single month or year per interval. A mismatch returns 503 before session creation. Check the selected price in the sandbox and correct its staging mapping before retrying.
 3. Register the sandbox endpoint `https://ampliscore-staging.vercel.app/api/stripe/webhook` for `checkout.session.completed`, `checkout.session.async_payment_succeeded` and `customer.subscription.deleted`. Use its own signing secret.
 4. Scope the following variables to the **Production** environment of **ampliscore-staging** only. That label refers to the staging project's main deployment. Keep all secret values in Vercel. Never put them in chat, source files or screenshots.
 

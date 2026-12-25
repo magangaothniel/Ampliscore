@@ -1,3 +1,4 @@
+import {readFileSync} from "node:fs";
 // Run from the repository root using the temporary PGlite prefix in web/tests/browser/README.md.
 import {sql, stagingDatabase} from "./local-db.mjs";
 import assert from "node:assert/strict";
@@ -62,6 +63,24 @@ test("bootstrap an empty staging database and exercise app permissions",async t=
     [{name:"Tests",weight:100,exam:"Exam 1",is_exam:true,grade:null,completed:false}]);
   assert.equal((await one("select syllabus_slot('reserve',gen_random_uuid()) as result")).result,"ok");
   await db.exec("reset role");
+  await db.query(`insert into professor_ratings(user_id, professor_name, university, rating)
+    values ($1,'Professor A','Example',4),($2,'Professor B','Example',5)`,[owner,peer]);
+  // Rehearse owner closure in a rollback so the referral checks can use the same fixture.
+  await db.exec("begin");
+  await db.query("delete from auth.users where id=$1",[owner]);
+  assert.equal((await one("select owner_id from syllabus_cleanup")).owner_id,owner);
+  assert.equal(await one("select 1 from timed_passes where owner_id=$1",[owner]),undefined);
+  await db.exec("set local role anon");
+  assert.deepEqual((await db.query("select professor_name,user_id from professor_ratings order by professor_name")).rows,
+    [{professor_name:"Professor A",user_id:null},{professor_name:"Professor B",user_id:peer}]);
+  assert.equal((await one("select view_setup($1) as snapshot",[fresh])).snapshot,null);
+  await login(peer);
+  assert.equal((await db.query("delete from professor_ratings where user_id is null returning id")).rows.length,0);
+  assert.equal((await one("select name from courses where id=$1",[copied])).name,"Sample");
+  assert.equal((await one("select grade from assignments where course_id=$1",[copied])).grade,null);
+  await db.exec("rollback");
+  assert.equal(await one("select owner_id from syllabus_cleanup"),undefined);
+  assert.equal((await one("select user_id from professor_ratings where professor_name='Professor A'")).user_id,owner);
   await db.query("delete from auth.users where id=$1",[peer]);
   assert.equal((await one("select owner_id from syllabus_cleanup")).owner_id,peer);
   const {rows:jobs}=await db.query("select schedule,command from cron.jobs");
@@ -85,4 +104,21 @@ test("bootstrap an empty staging database and exercise app permissions",async t=
   await assert.rejects(db.exec(sql),/Expected an empty staging project/);
   await db.exec("rollback");
   assert.equal((await one("select count(*)::int as n from profiles")).n,4);
+});
+
+test("aggregate readiness report distinguishes configured jobs from missing safeguards", async t => {
+  const db = await stagingDatabase(t);
+  await db.exec(`create view cron.job as
+    select job as jobname, schedule, command, true as active from cron.jobs`);
+  const query = readFileSync(new URL("readiness.sql", import.meta.url), "utf8");
+  const report = async () => (await db.query(query)).rows[0];
+  const expected = {expected_rls:true, staging_triggers:true, expiry_configured:true,
+    rating_unlink:true, pending:0, overdue:0};
+  assert.deepEqual(await report(), expected);
+  await db.exec(`update cron.jobs set schedule='0 * * * *';
+    alter table public.profiles disable trigger zzz_referral_month;
+    alter table public.professor_ratings alter column user_id set not null;
+    insert into public.syllabus_cleanup(owner_id,closed_at) values(gen_random_uuid(), now()-interval '49 hours')`);
+  assert.deepEqual(await report(), {...expected, staging_triggers:false, expiry_configured:false,
+    rating_unlink:false, pending:1, overdue:1});
 });

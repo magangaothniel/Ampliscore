@@ -5,11 +5,13 @@ Run from the repository root with Node 22, Chrome and the existing web dependenc
 ```sh
 prefix=$(mktemp -d)
 npm install --prefix "$prefix" --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.3.14 playwright-core@1.51.1
-NODE_PATH="$prefix/node_modules" node --test --test-concurrency=1 web/tests/browser/recovery.mjs web/tests/browser/first-course.mjs web/tests/browser/badges.mjs web/tests/browser/sharing.mjs web/tests/browser/syllabus.mjs
+NODE_PATH="$prefix/node_modules" node --test --test-concurrency=1 web/tests/browser/homepage.mjs web/tests/browser/checkout.mjs web/tests/browser/recovery.mjs web/tests/browser/first-course.mjs web/tests/browser/badges.mjs web/tests/browser/sharing.mjs web/tests/browser/syllabus.mjs
 NODE_PATH="$prefix/node_modules" node web/tests/sql/check-sharing.cjs
 NODE_PATH="$prefix/node_modules" node web/tests/sql/check-access.cjs
-NODE_PATH="$prefix/node_modules" node --test web/tests/sql/stripe-access.mjs
+NODE_PATH="$prefix/node_modules" node --test --test-concurrency=1 web/tests/sql/stripe-access.mjs web/tests/sql/account-closure.mjs web/tests/sql/cleanup.mjs scripts/staging/check.mjs
 ```
+
+The homepage check covers registration, both calculators, no beta recruitment and horizontal fit at 390px and 1280px. The checkout check enables passes only in its child process, intercepts checkout, simulates a connection failure, waits through the 15-second pending state and confirms Pro on retry without a new purchase.
 
 The recovery test runs the browser SDK at 390px with simulated delivery and local Auth responses. It checks request throttling, the update URL, an expired link and its replacement, mismatched passwords, retry after an update error, and a fresh login. Opening the update page without a code should show the expired link message. The separate confirmation page should route a signed-in student without a university to onboarding. Hosted mail delivery and external OAuth still need separate checks.
 
@@ -28,3 +30,5 @@ The Stripe integration check can run independently from the repository root with
 The separate public calculator check uses the live website in an isolated Chrome context. It edits fictional inputs only and checks both signup links without creating an account. Run it with `NODE_PATH="$prefix/node_modules" node --test web/tests/browser/calculators.mjs`.
 
 The local sharing test compares a late Pacific exam against Central time and verifies both copied dates on the recipient’s calendar.
+
+The closure tests require the existing Functions dependencies. They use simulated billing and avatar storage with disposable Auth and PostgreSQL, including a failing enqueue trigger and successful retry. The staging report is tested against simulated Cron configuration.

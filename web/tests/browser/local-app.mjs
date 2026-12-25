@@ -50,14 +50,14 @@ async function previewServer(t, db) {
   return "http://127.0.0.1:" + server.address().port;
 }
 
-async function startApp(t, api) {
+async function startApp(t, api, passes) {
   const child = spawn(process.execPath, [
     "node_modules/next/dist/bin/next", "dev", "--webpack", "--hostname", "127.0.0.1", "--port", "3198",
   ], {
     cwd: "web",
     env: {
       PATH: process.env.PATH, HOME: process.env.HOME, NEXT_TELEMETRY_DISABLED: "1",
-      NEXT_PUBLIC_SHARE_SETUPS: "true", NEXT_PUBLIC_SUPABASE_URL: api,
+      NEXT_PUBLIC_PASSES: String(passes), NEXT_PUBLIC_SHARE_SETUPS: "true", NEXT_PUBLIC_SUPABASE_URL: api,
       NEXT_PUBLIC_SUPABASE_ANON_KEY: "fixture-only", NEXT_PUBLIC_AZURE_API_URL: api,
     },
     stdio: ["ignore", "pipe", "inherit"],
@@ -141,13 +141,23 @@ async function student(browser, db, api, id, width, timezoneId) {
 
 async function login(page, email) {
   await page.waitForLoadState("load");
-  await page.locator("input[type=email]").fill(email);
+  // A cold dev build can show the form before React handles input events.
+  // Wait for the controlled field to reflect an edit before submitting.
+  const address = page.locator("input[type=email]");
+  const deadline = Date.now() + 15000;
+  do {
+    await address.clear();
+    await address.fill(email);
+    if (await address.getAttribute("value") === email) break;
+    if (Date.now() >= deadline) throw Error("Login form did not become interactive");
+    await page.waitForTimeout(200);
+  } while (true);
   await page.locator("input[type=password]").fill("fictional-example");
   await page.locator("button[type=submit]").click();
   await page.waitForURL(origin + "/dashboard");
 }
 
-async function setup(t, emptyDb) {
+async function setup(t, emptyDb, passes = false) {
   const db = emptyDb ?? await createSharingDatabase();
   let browser;
   t.after(async () => {
@@ -162,7 +172,7 @@ async function setup(t, emptyDb) {
   });
   if (!emptyDb) await seed(db);
   const api = await previewServer(t, db);
-  await startApp(t, api);
+  await startApp(t, api, passes);
   browser = await chromium.launch({
     channel: "chrome", headless: true, args: ["--disable-background-networking", "--disable-gpu"],
   });

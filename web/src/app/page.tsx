@@ -144,22 +144,6 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Beta — flat, no gradient */}
-      {process.env.ISOLATED_STAGING !== "true" && <section className="max-w-3xl mx-auto px-6 pb-20">
-        <div className="bg-white border border-ink-200 rounded-xl p-8 md:p-10 text-center shadow-card">
-          <h2 className="font-display text-2xl font-bold text-ink-900 mb-3">Join the beta</h2>
-          <p className="text-ink-600 mb-7 max-w-md mx-auto leading-relaxed">
-            Try new web features and tell us what would make tracking your grades easier.
-          </p>
-          <a
-            href="/beta.html"
-            className="inline-block bg-brand-600 text-white font-medium px-7 py-3 rounded-lg text-sm hover:bg-brand-700 transition-colors"
-          >
-            Apply for beta access
-          </a>
-        </div>
-      </section>}
-
       <footer className="border-t border-ink-200 bg-white py-8">
         <div className="max-w-5xl mx-auto px-6 flex flex-wrap items-center justify-between gap-4 text-sm">
           <p className="text-ink-400">© 2026 Ampliscore · Know where you stand</p>
