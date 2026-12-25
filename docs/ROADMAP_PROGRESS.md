@@ -1,6 +1,6 @@
 # Roadmap progress
 
-## December 24 launch status
+## December 25 launch status
 
 | Workstream | Verified | Remaining milestone |
 | --- | --- | --- |
@@ -149,6 +149,12 @@ The staging schema previously required a linked owner for every professor rating
 The account route now relies on the schema’s Auth cascade for academic data. The offline route test rejected a cancellation failure and an avatar removal error, then forced a database cleanup trigger failure. The grade remained 95. Retrying removed the account and its academic rows, queued one closure, kept the rating unlinked and preserved the other student’s profile and avatar. Billing, avatar deletion and rating unlinking remain separate from the Auth transaction.
 
 All seven local browser workflows passed on rerun. The first syllabus run timed out at login. The helper now waits for React to reflect an edit before submitting the form.
+
+## December 25 dependency and launch checks
+
+GitHub reported 143 open alerts across web (14), mobile (110), Azure API (1) and Functions (18). The revised lockfiles matched none of the 143 affected ranges. Next.js 16.4.6 passed local Chrome and macOS 11 native module checks. The production-mode build generated 62 static outputs, including the 1200 × 630 Open Graph PNG, without the Edge Runtime warning. Azure Functions 4.17.1 removed its old Undici dependency. Azure Monitor uses a scoped HTTP instrumentation update. Expo remains on SDK 54 with targeted dependency overrides. Revisit overrides when the parent packages adopt the fixes. Mobile feature work remains paused.
+
+All four clean installs passed with scripts disabled. Verified TypeScript, 46 web tests, seven local Chrome workflows, eight sidecar tests including quota, seven Functions tests, six mobile tests, offline iOS JavaScript export without bytecode, and disposable database checks. Azure host registration, native device testing and provider activation remain separate. The public homepage showed registration without beta recruitment. Staging checkout was disabled and returned the noindex header.
 
 ## Next
 

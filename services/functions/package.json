@@ -6,7 +6,7 @@
   "engines":{"node":">=22"},
   "scripts":{"test":"node --test"},
   "dependencies":{
-    "@azure/functions":"4.7.2",
+    "@azure/functions":"4.17.1",
     "@azure/service-bus":"7.9.5",
     "@azure/storage-blob":"12.27.0"
   }

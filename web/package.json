@@ -15,7 +15,7 @@
     "clsx": "^2.1.1",
     "driver.js": "^1.4.0",
     "lucide-react": "^1.16.0",
-    "next": "16.4.1",
+    "next": "16.4.6",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "resend": "^6.12.3",
@@ -34,6 +34,7 @@
   },
   "overrides": {
     "@babel/core": "^7.29.7",
-    "cross-spawn": "7.1.0"
+    "cross-spawn": "7.1.1",
+    "minimatch@10": "11.0.23"
   }
 }

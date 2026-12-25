@@ -49,7 +49,30 @@
   "private": true,
   "overrides": {
     "postcss": "^8.5.23",
-    "cross-spawn": "7.1.0",
-    "shell-quote": "1.11.0"
+    "cross-spawn": "7.1.1",
+    "shell-quote": "1.11.0",
+    "semver@7": "7.8.6",
+    "@expo/config": {
+      "glob": "14.0.6"
+    },
+    "@expo/config-plugins": {
+      "glob": "14.0.6"
+    },
+    "@expo/fingerprint": {
+      "glob": "14.0.6",
+      "minimatch": "11.0.23"
+    },
+    "expo-updates": {
+      "glob": "14.0.6"
+    },
+    "@expo/cli": {
+      "glob": "14.0.6",
+      "minimatch": "11.0.23",
+      "tar": "8.2.1"
+    },
+    "@expo/metro-config": {
+      "glob": "14.0.6"
+    },
+    "metro": "0.83.8"
   }
 }
